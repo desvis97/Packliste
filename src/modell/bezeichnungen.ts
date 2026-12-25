@@ -2,7 +2,7 @@ import type { Aktivitaet, Extra, Gepaeckart, Kategorie, Transportmittel, Unterku
 
 /** Anzeigetexte zu den Schlüsseln aus dem Datenmodell */
 export const TRANSPORT_NAMEN: Record<Transportmittel, string> = { flugzeug: 'Flugzeug', auto: 'Auto' }
-export const UNTERKUNFT_NAMEN: Record<Unterkunft, string> = { hotel: 'Hotel', ferienwohnung: 'Ferienwohnung', camping: 'Camping' }
+export const UNTERKUNFT_NAMEN: Record<Unterkunft, string> = { hotel: 'Hotel', ferienwohnung: 'Ferienwohnung oder Ferienhaus', camping: 'Camping' }
 export const GEPAECK_NAMEN: Record<Gepaeckart, string> = { handgepaeck: 'Nur Handgepäck', aufgabegepaeck: 'Mit Aufgabegepäck' }
 export const AKTIVITAET_NAMEN: Record<Aktivitaet, string> = {
   strand: 'Strand', wandern: 'Wandern', ski: 'Ski', staedtetrip: 'Städtetrip', sport: 'Sport', geschaeftsreise: 'Geschäftsreise',

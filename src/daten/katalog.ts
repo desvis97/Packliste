@@ -27,7 +27,7 @@ const dauer = (werte: Omit<Extract<Mengenregel, { art: 'dauer' }>, 'art'> = {}):
 const flug = regel({ transport: ['flugzeug'] }, 'Du reist mit dem Flugzeug')
 const auto = regel({ transport: ['auto'] }, 'Du reist mit dem Auto')
 const hotel = regel({ unterkunft: ['hotel'] }, 'Du übernachtest im Hotel')
-const fewo = regel({ unterkunft: ['ferienwohnung'] }, 'Du wohnst in einer Ferienwohnung')
+const fewo = regel({ unterkunft: ['ferienwohnung'] }, 'Du wohnst in einer Ferienwohnung oder einem Ferienhaus')
 const camping = regel({ unterkunft: ['camping'] }, 'Du campst')
 const campingAuto = regel({ unterkunft: ['camping'], transport: ['auto'] }, 'Du campst und hast im Auto Platz')
 const strand = regel({ aktivitaet: ['strand'] }, 'Aktivität: Strand')
@@ -42,7 +42,8 @@ const mild = regel({ wetter: ['mild'] }, 'Es wird mild')
 const kalt = regel({ wetter: ['kalt'] }, 'Es wird kalt')
 const regen = regel({ wetter: ['regen'] }, 'Es kann regnen')
 const schnee = regel({ wetter: ['schnee'] }, 'Es kann schneien')
-const fewoAuto = regel({ unterkunft: ['ferienwohnung'], transport: ['auto'] }, 'Du versorgst dich in der Ferienwohnung selbst')
+const fewoAuto = regel({ unterkunft: ['ferienwohnung'], transport: ['auto'] }, 'Du versorgst dich in der Unterkunft selbst')
+const fewoGarten = regel({ unterkunft: ['ferienwohnung'], transport: ['auto'], wetter: ['heiss', 'mild'] }, 'Für Garten oder Terrasse, falls vorhanden')
 const campingAutoEssen = regel({ unterkunft: ['camping'], transport: ['auto'] }, 'Du versorgst dich beim Camping selbst')
 const waschen = regel({ waschmoeglichkeit: true }, 'Du kannst vor Ort waschen')
 const aufgabe = regel({ gepaeck: ['aufgabegepaeck'] }, 'Du gibst Gepäck auf')
@@ -198,12 +199,13 @@ export const KATALOG: Gegenstand[] = [
   { id: 'sonnencreme', name: 'Sonnencreme', kategorie: 'hygiene', regeln: [mit(heiss, dauer({ jeTage: 7, max: 3 })), mild, mit(strand, dauer({ jeTage: 7, max: 3 })), wandern, ski] },
   { id: 'after-sun', name: 'After-Sun-Lotion', kategorie: 'hygiene', regeln: [heiss, strand] },
   { id: 'foehn', name: 'Föhn', kategorie: 'hygiene', regeln: [fewo, camping, haare], nichtWenn: NUR_HANDGEPAECK, hinweis: 'Vorher klären, ob vor Ort einer vorhanden ist.' },
-  { id: 'handtuecher', name: 'Handtücher', kategorie: 'hygiene', regeln: [mit(fewo, 2), mit(camping, 2)], hinweis: 'Bei Ferienwohnungen klären, ob Handtücher gestellt werden.' },
+  { id: 'handtuecher', name: 'Handtücher', kategorie: 'hygiene', regeln: [mit(fewo, 2), mit(camping, 2)], hinweis: 'Bei Ferienwohnung oder Ferienhaus klären, ob Handtücher gestellt werden.' },
   { id: 'bettwaesche', name: 'Bettwäsche und Laken', kategorie: 'hygiene', regeln: [fewo], hinweis: 'Vorher klären, ob Bettwäsche gestellt wird.' },
   { id: 'waschmittel', name: 'Reisewaschmittel', kategorie: 'hygiene', regeln: [waschen] },
   { id: 'waescheleine', name: 'Wäscheleine und Klammern', kategorie: 'hygiene', regeln: [camping, waschen] },
   { id: 'toilettenpapier', name: 'Toilettenpapier', kategorie: 'hygiene', regeln: [mit(camping, dauer({ jeTage: 4, max: 4 })), fewo] },
   { id: 'spuelmittel', name: 'Spülmittel', kategorie: 'hygiene', regeln: [camping, fewo] },
+  { id: 'spuelmaschinentabs', name: 'Spülmaschinentabs', kategorie: 'hygiene', regeln: [mit(fewo, dauer({ max: 7 }))] },
   { id: 'schwaemme', name: 'Schwämme', kategorie: 'hygiene', regeln: [mit(camping, 2), mit(fewo, 2)] },
   { id: 'geschirrtuecher', name: 'Geschirrtücher', kategorie: 'hygiene', regeln: [mit(camping, 2), mit(fewo, 2)] },
   { id: 'lappen', name: 'Lappen', kategorie: 'hygiene', regeln: [camping, fewo] },
@@ -262,7 +264,7 @@ export const KATALOG: Gegenstand[] = [
   { id: 'wasserschuhe', name: 'Wasserschuhe', kategorie: 'aktivitaeten', regeln: [strand] },
   { id: 'sandabstreifer', name: 'Sandabstreifer', kategorie: 'aktivitaeten', regeln: [strand] },
   { id: 'wasserhaengematte', name: 'Wasser-Hängematte', kategorie: 'aktivitaeten', regeln: [strand] },
-  { id: 'picknickdecke', name: 'Picknickdecke', kategorie: 'aktivitaeten', regeln: [camping] },
+  { id: 'picknickdecke', name: 'Picknickdecke', kategorie: 'aktivitaeten', regeln: [camping, fewoGarten] },
   { id: 'schnorchel', name: 'Schnorchel und Taucherbrille', kategorie: 'aktivitaeten', regeln: [strand] },
   { id: 'handyhuelle-wasserdicht', name: 'Wasserdichte Handyhülle', kategorie: 'aktivitaeten', regeln: [strand] },
   { id: 'nassbeutel', name: 'Beutel für nasse Sachen', kategorie: 'aktivitaeten', regeln: [strand, sport, camping] },
@@ -295,6 +297,8 @@ export const KATALOG: Gegenstand[] = [
   { id: 'sporthandtuch', name: 'Sporthandtuch', kategorie: 'aktivitaeten', regeln: [sport] },
   { id: 'visitenkarten', name: 'Visitenkarten', kategorie: 'aktivitaeten', regeln: [business] },
   { id: 'spiele', name: 'Spiele', kategorie: 'aktivitaeten', regeln: [immer()] },
+  { id: 'gartenspiele', name: 'Gartenspiele', kategorie: 'aktivitaeten', regeln: [fewoGarten] },
+  { id: 'gartenschuhe', name: 'Schuhe für den Garten', kategorie: 'aktivitaeten', regeln: [fewoGarten] },
   { id: 'reisetagebuch', name: 'Reisetagebuch', kategorie: 'aktivitaeten', regeln: [immer()] },
   { id: 'stift-papier', name: 'Stift und Papier', kategorie: 'aktivitaeten', regeln: [immer(), business] },
   { id: 'fernglas', name: 'Fernglas', kategorie: 'aktivitaeten', regeln: [wandern, camping] },
@@ -317,6 +321,11 @@ export const KATALOG: Gegenstand[] = [
   { id: 'tee-kaffee', name: 'Tee und Kaffee', kategorie: 'transport', regeln: [campingAutoEssen, fewoAuto] },
   { id: 'oel', name: 'Speiseöl', kategorie: 'transport', regeln: [campingAutoEssen, fewoAuto] },
   { id: 'gewuerze', name: 'Gewürze', kategorie: 'transport', regeln: [campingAutoEssen, fewoAuto] },
+  { id: 'grillkohle', name: 'Grillkohle und Anzünder', kategorie: 'transport', regeln: [fewoGarten], hinweis: 'Vorher klären, ob Grillen erlaubt ist und ein Grill bereitsteht.' },
+  { id: 'grillzange', name: 'Grillzange', kategorie: 'transport', regeln: [fewoGarten] },
+  { id: 'frischhaltedosen', name: 'Frischhaltedosen und Alufolie', kategorie: 'transport', regeln: [fewoAuto] },
+  { id: 'kaminfeuer', name: 'Feuerzeug für Kamin und Kerzen', kategorie: 'transport', regeln: [fewoAuto] },
+  { id: 'kerzen', name: 'Kerzen', kategorie: 'transport', regeln: [fewoAuto] },
   { id: 'fluessigkeitsbeutel', name: 'Durchsichtiger Beutel für Flüssigkeiten', kategorie: 'transport', regeln: [flug], hinweis: FLUESSIG },
   { id: 'reisefluessigkeiten', name: 'Leere Reisefläschchen zum Abfüllen', kategorie: 'transport', regeln: [regel({ gepaeck: ['handgepaeck'] }, 'Du reist nur mit Handgepäck', 4)], hinweis: FLUESSIG },
   { id: 'wechselkleidung-handgepaeck', name: 'Wechselkleidung im Handgepäck', kategorie: 'transport', regeln: [regel({ gepaeck: ['aufgabegepaeck'] }, 'Falls der Koffer verspätet ankommt')] },
@@ -398,5 +407,6 @@ export const KATALOG: Gegenstand[] = [
   { id: 'maut', name: 'Maut, Vignette, Fähre und Umweltzonen klären', kategorie: 'vor-der-abreise', regeln: [auto], hinweis: VERKEHR },
   { id: 'winterreifen', name: 'Winterreifen prüfen', kategorie: 'vor-der-abreise', regeln: [regel({ transport: ['auto'], wetter: ['kalt', 'schnee'] }, 'Autofahrt bei Kälte')], hinweis: VERKEHR },
   { id: 'schluesseluebergabe', name: 'Schlüsselübergabe und Ausstattung klären', kategorie: 'vor-der-abreise', regeln: [fewo], hinweis: 'Nach Bettwäsche, Handtüchern und Endreinigung fragen.' },
+  { id: 'kamin-klaeren', name: 'Nach Grill, Kamin und Brennholz fragen', kategorie: 'vor-der-abreise', regeln: [fewo] },
   { id: 'zelt-testen', name: 'Zelt probeweise aufbauen', kategorie: 'vor-der-abreise', regeln: [camping] },
 ]

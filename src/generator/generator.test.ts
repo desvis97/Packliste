@@ -146,6 +146,16 @@ describe('Beispielreisen', () => {
     pruefe(p, ['fuehrerschein', 'warnwesten', 'winterjacke', 'muetze', 'handschuhe', 'eiskratzer', 'bettwaesche', 'regenjacke'], ['bordkarte', 'zelt', 'strandtuch', 'sandalen', 'kurze-hosen', 'after-sun'])
     expect(p.menge('unterwaesche')).toBe(6)
   })
+  it('Ferienhaus mit Auto: Garten und Grill nur bei passendem Wetter, Sperriges nicht im Flugzeug', () => {
+    const haus = { start: '2027-07-10', ende: '2027-07-16', transport: 'auto', gepaeck: null, unterkunft: 'ferienwohnung' } as const
+    const drinnen = ['kerzen', 'kaminfeuer', 'frischhaltedosen']
+    const draussen = ['grillkohle', 'grillzange', 'gartenspiele', 'gartenschuhe', 'picknickdecke']
+    const immerDabei = ['spuelmaschinentabs', 'kamin-klaeren']
+    pruefe(packe(haus, ['mild']), [...drinnen, ...draussen, ...immerDabei], [])
+    pruefe(packe(haus, ['kalt', 'schnee']), [...drinnen, ...immerDabei], draussen)
+    pruefe(packe({ ...haus, transport: 'flugzeug', gepaeck: 'aufgabegepaeck' }, ['heiss']), immerDabei, [...drinnen, ...draussen])
+    pruefe(packe({ ...haus, unterkunft: 'hotel' }, ['mild']), [], [...drinnen, ...draussen, ...immerDabei])
+  })
   it('c) 7 Tage Schweden im Juli, Auto, Camping, Wandern', () => {
     const p = packe({ start: '2027-07-10', ende: '2027-07-16', transport: 'auto', gepaeck: null, unterkunft: 'camping', aktivitaeten: ['wandern'] }, ['mild', 'regen'])
     pruefe(p, ['zelt', 'schlafsack', 'gaskocher', 'gaskartusche', 'wanderschuhe', 'insektenschutz', 'regenjacke', 'fuehrerschein'], ['bordkarte', 'winterjacke', 'strandtuch', 'eiskratzer', 'kocher-vor-ort'])
