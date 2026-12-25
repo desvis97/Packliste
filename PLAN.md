@@ -1,0 +1,38 @@
+# Umsetzungsplan
+
+Private Packlisten-PWA auf Deutsch, ohne Backend, ohne Login, ohne Tracking.
+
+- [x] **1. Plan und Datenmodell:** Projektgerüst, Tests, Datentypen
+- [ ] **2. Generator:** Datendatei mit Gegenständen und Regeln, Unit-Tests
+- [ ] **3. Oberfläche und Checkliste:** Formular, Abhaken, Filter, Rückgängig, lokales Speichern
+- [ ] **4. Wetter:** Ortssuche, Vorhersage, Klimawerte, Überschreiben, Fehlerfälle
+- [ ] **5. Speichern, Teilen, Druck:** Übersicht, Vorlagen, Link, A4-Druck, JSON-Backup
+- [ ] **6. PWA und Offline:** Installation, Offline-Betrieb, GitHub Pages, README
+
+## Datenmodell
+
+| Datei | Inhalt |
+|---|---|
+| `src/modell/reise.ts` | Reise, Wetter, Anpassungen, eigene Gegenstände samt Prüfregeln (Zod) |
+| `src/modell/katalog.ts` | Aufbau der Gegenstände, Bedingungen und Mengenregeln |
+| `src/modell/datum.ts` | Datumsprüfung und Reisedauer |
+
+Die sichtbare Liste wird nie gespeichert, sondern immer neu berechnet:
+
+    Reisedaten + Wetter -> Generator -> erzeugte Liste
+    erzeugte Liste + Anpassungen + eigene Gegenstände -> sichtbare Liste
+
+So bleiben Häkchen, Mengen, Löschungen und eigene Gegenstände erhalten, wenn sich Reisedaten ändern.
+
+## Festlegungen
+
+- An- und Abreisetag zählen beide als Reisetag.
+- Ziel sind etwa 70–100 Gegenstände pro Reise; Kategorien sind einklappbar.
+- Passt ein Gegenstand nach einer Änderung nicht mehr, verschwindet er, außer er wurde abgehakt oder seine Menge geändert. Dann bleibt er mit Hinweis stehen.
+- Wetter nach Tageshöchstwert: heiß ab 25 °C, kalt unter 12 °C, dazwischen mild. Ein Merkmal zählt ab einem Viertel der Tage, Schnee ab einem Tag.
+- Geteilte Links enthalten Ziel, Reisedaten und Gegenstände, aber keine Häkchen.
+- Weil iOS Safari und die installierte App getrennt speichern, gibt es zusätzlich „Link einfügen“.
+
+## Nicht in Version 1
+
+Benutzerkonten, Synchronisierung, mehrere Reisende, Bezahlfunktionen
