@@ -14,3 +14,9 @@ export function istDatum(text: string): boolean {
 export function reisedauer(start: string, ende: string): number {
   return Math.round((Date.parse(`${ende}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / MS_PRO_TAG) + 1
 }
+
+/** "2027-08-01" -> "01.08.2027" */
+export function formatiereDatum(datum: string): string {
+  const [jahr, monat, tag] = datum.split('-')
+  return `${tag}.${monat}.${jahr}`
+}
