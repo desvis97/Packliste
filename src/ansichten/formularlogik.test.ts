@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { leererEntwurf, pruefe, type Entwurf } from './formularlogik'
 
-const voll: Entwurf = { ...leererEntwurf(['rasur']), ziel: ' Kreta ', start: '2027-08-01', ende: '2027-08-10', transport: 'flugzeug', gepaeck: 'handgepaeck', unterkunft: 'hotel' }
+const voll: Entwurf = { ...leererEntwurf(['rasur']), ziel: { name: ' Kreta ' }, start: '2027-08-01', ende: '2027-08-10', transport: 'flugzeug', gepaeck: 'handgepaeck', unterkunft: 'hotel' }
 
 describe('Formular', () => {
   it('meldet alle fehlenden Pflichtfelder', () => {

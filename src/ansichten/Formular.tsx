@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Auswahl, Fehlertext } from '../bausteine/Auswahl'
 import { Seitentitel } from '../bausteine/Seitentitel'
-import { AKTIVITAET_NAMEN, EXTRA_NAMEN, GEPAECK_NAMEN, TRANSPORT_NAMEN, UNTERKUNFT_NAMEN, WETTER_NAMEN } from '../modell/bezeichnungen'
+import { AKTIVITAET_NAMEN, EXTRA_NAMEN, GEPAECK_NAMEN, TRANSPORT_NAMEN, UNTERKUNFT_NAMEN } from '../modell/bezeichnungen'
 import { reisedauer } from '../modell/datum'
-import { AKTIVITAETEN, EXTRAS, GEPAECKARTEN, TRANSPORTMITTEL, UNTERKUENFTE, WETTERMERKMALE, type Reisedaten, type Wettermerkmal } from '../modell/reise'
+import { AKTIVITAETEN, EXTRAS, GEPAECKARTEN, TRANSPORTMITTEL, UNTERKUENFTE, type Reisedaten } from '../modell/reise'
+import { Ortssuche } from './Ortssuche'
 import { FELDER, pruefe, type Entwurf, type Fehler } from './formularlogik'
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
   start: Entwurf
   absenden: string
   zurueck: string
-  onFertig: (daten: Reisedaten, wetter: Wettermerkmal[]) => void
+  onFertig: (daten: Reisedaten) => void
 }
 
 export function Formular({ titel, start, absenden, zurueck, onFertig }: Props) {
@@ -27,7 +28,7 @@ export function Formular({ titel, start, absenden, zurueck, onFertig }: Props) {
   const sende = (e: FormEvent) => {
     e.preventDefault()
     const ergebnis = pruefe(entwurf)
-    if ('daten' in ergebnis) return onFertig(ergebnis.daten, entwurf.wetter)
+    if ('daten' in ergebnis) return onFertig(ergebnis.daten)
     setFehler(ergebnis.fehler)
     const erstes = FELDER.find((feld) => ergebnis.fehler[feld])
     // Bei Auswahlfeldern trifft das den ersten Knopf der Gruppe
@@ -36,17 +37,15 @@ export function Formular({ titel, start, absenden, zurueck, onFertig }: Props) {
 
   const tage = entwurf.start && entwurf.ende ? reisedauer(entwurf.start, entwurf.ende) : 0
 
-  const textfeld = (feld: 'ziel' | 'start' | 'ende', beschriftung: string, typ: 'text' | 'date') => (
+  const datumsfeld = (feld: 'start' | 'ende', beschriftung: string) => (
     <div className="min-w-0">
       <label htmlFor={feld} className="mb-2 block font-semibold">{beschriftung}</label>
       <input
         id={feld}
         name={feld}
-        type={typ}
+        type="date"
         className="eingabe"
         value={entwurf[feld]}
-        maxLength={typ === 'text' ? 120 : undefined}
-        autoComplete="off"
         min={feld === 'ende' ? entwurf.start || undefined : undefined}
         aria-invalid={!!fehler[feld]}
         aria-describedby={fehler[feld] && `${feld}-fehler`}
@@ -61,11 +60,11 @@ export function Formular({ titel, start, absenden, zurueck, onFertig }: Props) {
       <a href={zurueck} className="-ml-2 inline-flex min-h-12 items-center px-2 font-semibold text-akzent">‹ Zurück</a>
       <Seitentitel>{titel}</Seitentitel>
       <form noValidate onSubmit={sende} className="mt-6 space-y-7">
-        {textfeld('ziel', 'Reiseziel', 'text')}
+        <Ortssuche ziel={entwurf.ziel} fehler={fehler.ziel} onChange={(ziel) => aendere({ ziel })} />
         <div>
           <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2">
-            {textfeld('start', 'Von', 'date')}
-            {textfeld('ende', 'Bis', 'date')}
+            {datumsfeld('start', 'Von')}
+            {datumsfeld('ende', 'Bis')}
           </div>
           <p aria-live="polite" className="mt-2 text-sm text-leise">
             {tage > 0 && `${tage} ${tage === 1 ? 'Tag' : 'Tage'}, An- und Abreise mitgezählt`}
@@ -91,10 +90,6 @@ export function Formular({ titel, start, absenden, zurueck, onFertig }: Props) {
         <Auswahl
           art="mehrere" name="aktivitaeten" titel="Aktivitäten" hilfe="Mehrere möglich" namen={AKTIVITAET_NAMEN} optionen={AKTIVITAETEN}
           gewaehlt={entwurf.aktivitaeten} onChange={(aktivitaeten) => aendere({ aktivitaeten })}
-        />
-        <Auswahl
-          art="mehrere" name="wetter" titel="Erwartetes Wetter" hilfe="Mehrere möglich. Ohne Auswahl fehlt wetterabhängige Kleidung."
-          namen={WETTER_NAMEN} optionen={WETTERMERKMALE} gewaehlt={entwurf.wetter} onChange={(wetter) => aendere({ wetter })}
         />
         <Auswahl
           art="eine" name="waschen" titel="Kannst du vor Ort waschen?" namen={{ ja: 'Ja', nein: 'Nein' }} optionen={['ja', 'nein']}

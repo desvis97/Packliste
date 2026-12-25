@@ -5,7 +5,12 @@ import { entwurfAus, leererEntwurf } from './ansichten/formularlogik'
 import { Start } from './ansichten/Start'
 import { useDesign } from './bausteine/design'
 import { neueId } from './modell/id'
-import type { Extra, Reise, Reisedaten, Wetter, Wettermerkmal } from './modell/reise'
+import { heute } from './modell/datum'
+import type { Extra, Reise, Reisedaten } from './modell/reise'
+import type { Wetterstatus } from './ansichten/Wetterkarte'
+import { leiteMerkmaleAb } from './wetter/ableitung'
+import { brauchtWetter } from './wetter/aktualitaet'
+import { ermittleWetter, Wetterfehler } from './wetter/openMeteo'
 import { ladeExtras, ladeReisen, speichereExtras, speichereReise } from './speicher/db'
 
 /** Seiten liegen im URL-Fragment (#/reise/...): läuft auf GitHub Pages, und die Zurück-Taste funktioniert. */
@@ -19,8 +24,8 @@ function useFragment(): string {
   )
 }
 
-/** Leere Auswahl heißt "nicht festgelegt", nicht "bewusst kein Wetter" */
-const mitWetter = (wetter: Wetter, auswahl: Wettermerkmal[]): Wetter => ({ ...wetter, manuell: auswahl.length > 0 ? auswahl : null })
+/** Wovon das Wetter abhängt: Ort und Zeitraum */
+const wetterschluessel = ({ ziel, start, ende }: Reisedaten) => JSON.stringify([ziel.koordinaten, start, ende])
 
 export function App() {
   const fragment = useFragment()
@@ -28,6 +33,7 @@ export function App() {
   const [reisen, setReisen] = useState<Reise[] | null>(null)
   const [extras, setExtras] = useState<Extra[]>([])
   const [stoerung, setStoerung] = useState('')
+  const [wetterstatus, setWetterstatus] = useState<Record<string, Wetterstatus>>({})
   // Immer der neueste Stand, auch wenn mehrere Änderungen vor dem nächsten Zeichnen kommen
   const aktuell = useRef<Reise[]>([])
 
@@ -40,8 +46,9 @@ export function App() {
   }
 
   const uebernimm = (neu: Reise[]) => {
-    aktuell.current = neu
-    setReisen(neu)
+    // Zuletzt geänderte Reise zuerst
+    aktuell.current = neu.toSorted((a, b) => b.geaendertAm.localeCompare(a.geaendertAm))
+    setReisen(aktuell.current)
   }
   const meldeSpeicherfehler = () => setStoerung('Speichern nicht möglich. Deine Änderungen gehen beim Schließen verloren.')
 
@@ -71,11 +78,27 @@ export function App() {
     speichereExtras(neu).catch(meldeSpeicherfehler)
   }
 
-  const legeAn = (daten: Reisedaten, wetter: Wettermerkmal[]) => {
+  const ladeWetter = async ({ id, daten }: Reise) => {
+    if (!daten.ziel.koordinaten) return
+    setWetterstatus((alt) => ({ ...alt, [id]: { art: 'laedt' } }))
+    let status: Wetterstatus
+    try {
+      const tage = await ermittleWetter(daten.ziel.koordinaten, daten.start, daten.ende, heute())
+      const alt = aktuell.current.find((r) => r.id === id)
+      // Wurden Ort oder Zeitraum inzwischen geändert, ist das Ergebnis überholt
+      if (!alt || wetterschluessel(alt.daten) !== wetterschluessel(daten)) return
+      sichere({ ...alt, wetter: { ...alt.wetter, tage, ermittelt: leiteMerkmaleAb(tage), geladenAm: new Date().toISOString() } })
+    } catch (fehler) {
+      status = { art: 'fehler', text: fehler instanceof Wetterfehler ? fehler.message : 'Das Wetter konnte nicht geladen werden.' }
+    }
+    setWetterstatus((alt) => ({ ...alt, [id]: status }))
+  }
+
+  const legeAn = (daten: Reisedaten) => {
     const jetzt = new Date().toISOString()
     const reise: Reise = {
       id: neueId(), name: daten.ziel.name, erstelltAm: jetzt, geaendertAm: jetzt, daten,
-      wetter: mitWetter({ tage: [], ermittelt: [], manuell: null }, wetter), anpassungen: {}, eigene: [],
+      wetter: { tage: [], ermittelt: [], manuell: null }, anpassungen: {}, eigene: [],
     }
     sichere(reise)
     merkeExtras(daten.extras)
@@ -91,6 +114,13 @@ export function App() {
     document.title = reise ? `${reise.name} – Packliste` : 'Packliste'
   }, [reise])
 
+  const wetterFuer = reise && !unterseite ? `${reise.id} ${wetterschluessel(reise.daten)}` : ''
+  useEffect(() => {
+    if (reise && wetterFuer && brauchtWetter(reise)) void ladeWetter(reise)
+    // Bewusst nur beim Öffnen und bei neuem Ort oder Zeitraum, nicht bei jedem Häkchen
+    // oder nach einem Fehler: dafür gibt es "Erneut versuchen"
+  }, [wetterFuer])
+
   const ansicht = () => {
     if (!reisen) return <p className="p-6 text-center text-leise">Wird geladen …</p>
     if (seite === 'neu') {
@@ -104,12 +134,13 @@ export function App() {
           start={entwurfAus(reise)}
           absenden="Änderungen übernehmen"
           zurueck={`#/reise/${reise.id}`}
-          onFertig={(daten, wetter) => {
+          onFertig={(daten) => {
             aendere(reise.id, (alt) => ({
               ...alt,
               daten,
               name: alt.name === alt.daten.ziel.name ? daten.ziel.name : alt.name,
-              wetter: mitWetter(alt.wetter, wetter),
+              // Bei neuem Ort oder Zeitraum sind die alten Werte falsch; die eigene Auswahl bleibt
+              wetter: wetterschluessel(alt.daten) === wetterschluessel(daten) ? alt.wetter : { tage: [], ermittelt: [], manuell: alt.wetter.manuell },
             }))
             merkeExtras(daten.extras)
             geheZurueck(`#/reise/${reise.id}`)
@@ -117,7 +148,17 @@ export function App() {
         />
       )
     }
-    if (reise) return <Checkliste key={reise.id} reise={reise} onAendern={(aenderung) => aendere(reise.id, aenderung)} />
+    if (reise) {
+      return (
+        <Checkliste
+          key={reise.id}
+          reise={reise}
+          wetterstatus={reise.daten.ziel.koordinaten && wetterstatus[reise.id]}
+          onWetterLaden={() => void ladeWetter(reise)}
+          onAendern={(aenderung) => aendere(reise.id, aenderung)}
+        />
+      )
+    }
     return <Start reisen={reisen} design={design} onDesign={setDesign} />
   }
 

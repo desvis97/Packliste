@@ -89,10 +89,9 @@ export const wettertagSchema = z.object({
   /** Grad Celsius */
   hoechstwert: z.number(),
   tiefstwert: z.number(),
-  /** Millimeter */
-  niederschlag: z.number().min(0),
-  /** Zentimeter */
-  schneefall: z.number().min(0),
+  /** Anteil von 0 bis 1: bei Klimawerten in wie vielen der Jahre es regnete, bei Vorhersagen 0 oder 1 */
+  regen: z.number().min(0).max(1),
+  schnee: z.number().min(0).max(1),
 })
 
 const merkmale = z.array(z.enum(WETTERMERKMALE)).transform(ohneDoppelte)
@@ -100,6 +99,7 @@ const merkmale = z.array(z.enum(WETTERMERKMALE)).transform(ohneDoppelte)
 export const wetterSchema = z.object({
   /** Automatisch ermittelte Tage; leer, solange nichts geladen wurde */
   tage: z.array(wettertagSchema).max(MAX_REISETAGE),
+  geladenAm: zeitpunkt.optional(),
   /** Aus den Tagen abgeleitet */
   ermittelt: merkmale,
   /** Eigene Auswahl; hat Vorrang vor "ermittelt". null = nicht überschrieben */

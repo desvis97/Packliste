@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { Fortschrittsbalken } from '../bausteine/Fortschrittsbalken'
 import { Seitentitel } from '../bausteine/Seitentitel'
 import { ergaenze, geloeschteEintraege, hakeAb, loesche, setzeMenge, sichtbareListe, stelleWiederHer, zaehle, type Eintrag } from '../checkliste/liste'
-import { KATEGORIE_NAMEN, TRANSPORT_NAMEN, UNTERKUNFT_NAMEN, WETTER_NAMEN } from '../modell/bezeichnungen'
+import { KATEGORIE_NAMEN, TRANSPORT_NAMEN, UNTERKUNFT_NAMEN } from '../modell/bezeichnungen'
 import { formatiereDatum, reisedauer } from '../modell/datum'
-import { geltendesWetter, KATEGORIEN, type Kategorie, type Reise } from '../modell/reise'
+import { KATEGORIEN, type Kategorie, type Reise } from '../modell/reise'
 import { NeuerGegenstand } from './NeuerGegenstand'
+import { Wetterkarte, type Wetterstatus } from './Wetterkarte'
 import { Zeile } from './Zeile'
 
 interface Props {
   reise: Reise
+  wetterstatus: Wetterstatus
+  onWetterLaden: () => void
   onAendern: (aenderung: (aktuell: Reise) => Reise) => void
 }
 
@@ -28,7 +31,7 @@ function fokussiereNaechstes(id: string) {
   requestAnimationFrame(() => nachbar?.focus({ preventScroll: true }))
 }
 
-export function Checkliste({ reise, onAendern }: Props) {
+export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern }: Props) {
   const [nurOffene, setNurOffene] = useState(false)
   const [zu, setZu] = useState<ReadonlySet<Kategorie>>(new Set())
   const [meldung, setMeldung] = useState<Meldung | null>(null)
@@ -52,14 +55,12 @@ export function Checkliste({ reise, onAendern }: Props) {
   const allesZu = gruppen.length > 0 && gruppen.every((g) => zu.has(g.kategorie))
 
   const { daten } = reise
-  const wetter = geltendesWetter(reise.wetter)
   const eckdaten = [
     `${formatiereDatum(daten.start)} – ${formatiereDatum(daten.ende)}`,
     `${reisedauer(daten.start, daten.ende)} ${daten.start === daten.ende ? 'Tag' : 'Tage'}`,
     TRANSPORT_NAMEN[daten.transport],
     UNTERKUNFT_NAMEN[daten.unterkunft],
-    wetter.map((w) => WETTER_NAMEN[w]).join(', '),
-  ].filter(Boolean)
+  ]
 
   const schalte = (kategorie: Kategorie) =>
     setZu((alt) => {
@@ -86,6 +87,12 @@ export function Checkliste({ reise, onAendern }: Props) {
       </div>
       <Seitentitel>{reise.name}</Seitentitel>
       <p className="mt-1 text-sm text-leise">{eckdaten.join(' · ')}</p>
+      <Wetterkarte
+        reise={reise}
+        status={wetterstatus}
+        onLaden={onWetterLaden}
+        onManuell={(manuell) => onAendern((r) => ({ ...r, wetter: { ...r.wetter, manuell } }))}
+      />
 
       <div className="sticky top-0 z-10 -mx-4 bg-grund px-4 py-3">
         <p className="mb-2 flex justify-between gap-4 font-semibold">
