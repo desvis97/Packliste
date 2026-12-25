@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Checkliste } from './ansichten/Checkliste'
 import { Formular } from './ansichten/Formular'
 import { entwurfAus, entwurfAusVorlage, leererEntwurf } from './ansichten/formularlogik'
@@ -37,6 +38,10 @@ const wetterschluessel = ({ ziel, start, ende }: Reisedaten) => JSON.stringify([
 export function App() {
   const fragment = useFragment()
   const [design, setDesign] = useDesign()
+  const {
+    needRefresh: [neueVersion],
+    updateServiceWorker,
+  } = useRegisterSW()
   const [reisen, setReisen] = useState<Reise[] | null>(null)
   const [extras, setExtras] = useState<Extra[]>([])
   const [vorlagen, setVorlagen] = useState<Vorlage[]>([])
@@ -264,6 +269,12 @@ export function App() {
   return (
     <>
       {stoerung && <p role="alert" className="border-b border-rand bg-auswahl px-4 py-3 print:hidden text-center text-sm font-semibold">{stoerung}</p>}
+      {neueVersion && (
+        <div role="status" className="flex flex-wrap items-center justify-center gap-x-4 border-b border-rand bg-auswahl px-4 py-2 print:hidden">
+          Eine neue Version ist da.
+          <button type="button" className="min-h-12 px-2 font-semibold text-akzent" onClick={() => void updateServiceWorker()}>Jetzt aktualisieren</button>
+        </div>
+      )}
       {ansicht()}
       {menueReise && (
         <Reisemenue

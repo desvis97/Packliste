@@ -61,7 +61,11 @@ export function Wetterkarte({ reise, status, onLaden, onManuell }: Props) {
         <div className="mt-4 space-y-4">
           <Auswahl
             art="mehrere" name="wetter" titel="Welches Wetter erwartest du?" hilfe="Mehrere möglich. Deine Wahl hat Vorrang."
-            namen={WETTER_NAMEN} optionen={WETTERMERKMALE} gewaehlt={merkmale} onChange={onManuell}
+            namen={WETTER_NAMEN} optionen={WETTERMERKMALE} gewaehlt={merkmale}
+            onChange={(auswahl) => {
+              setOffen(true) // sonst klappte die Auswahl nach dem ersten Merkmal zu
+              onManuell(auswahl)
+            }}
           />
           {tage.length > 0 && (
             <details>

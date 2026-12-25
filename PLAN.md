@@ -7,7 +7,7 @@ Private Packlisten-PWA auf Deutsch, ohne Backend, ohne Login, ohne Tracking.
 - [x] **3. Oberfläche und Checkliste:** Formular, Abhaken, Filter, Rückgängig, lokales Speichern
 - [x] **4. Wetter:** Ortssuche, Vorhersage, Klimawerte, Überschreiben, Fehlerfälle
 - [x] **5. Speichern, Teilen, Druck:** Übersicht, Vorlagen, Link, A4-Druck, JSON-Backup
-- [ ] **6. PWA und Offline:** Installation, Offline-Betrieb, GitHub Pages, README
+- [x] **6. PWA und Offline:** Installation, Offline-Betrieb, GitHub Pages, README
 
 ## Datenmodell
 
