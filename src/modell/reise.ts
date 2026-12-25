@@ -37,6 +37,7 @@ export const KATEGORIEN = [
 ] as const
 
 export const MAX_REISETAGE = 365
+export const MAX_EIGENE = 500
 
 const id = z.string().min(1).max(100)
 const name = z.string().trim().min(1).max(120)
@@ -119,6 +120,9 @@ export const eigenerGegenstandSchema = z.object({
   abgehakt: z.boolean(),
 })
 
+/** Eigener Gegenstand, der auf jeder neuen Liste stehen soll */
+export const standardsacheSchema = eigenerGegenstandSchema.omit({ abgehakt: true })
+
 export const reiseSchema = z.object({
   id,
   name,
@@ -128,7 +132,7 @@ export const reiseSchema = z.object({
   wetter: wetterSchema,
   /** Schlüssel ist die ID des Gegenstands aus der Datendatei */
   anpassungen: z.record(id, anpassungSchema),
-  eigene: z.array(eigenerGegenstandSchema).max(500),
+  eigene: z.array(eigenerGegenstandSchema).max(MAX_EIGENE),
 })
 
 /** Eine Liste ohne Ziel, Zeitraum, Wetter und Häkchen, als Ausgangspunkt für neue Reisen */
@@ -155,6 +159,7 @@ export type Wetter = z.infer<typeof wetterSchema>
 export type Anpassung = z.infer<typeof anpassungSchema>
 export type EigenerGegenstand = z.infer<typeof eigenerGegenstandSchema>
 export type Reise = z.infer<typeof reiseSchema>
+export type Standardsache = z.infer<typeof standardsacheSchema>
 export type Vorlage = z.infer<typeof vorlageSchema>
 
 /** Die Merkmale, die für die Packliste zählen */

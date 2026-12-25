@@ -1,6 +1,8 @@
 import { KATALOG } from '../daten/katalog'
 import { erzeugePackliste } from '../generator/generator'
-import { geltendesWetter, KATEGORIEN, type Anpassung, type EigenerGegenstand, type Kategorie, type Reise } from '../modell/reise'
+import { neueId } from '../modell/id'
+import { nochNichtDabei } from '../modell/standardsachen'
+import { geltendesWetter, KATEGORIEN, MAX_EIGENE, type Anpassung, type EigenerGegenstand, type Kategorie, type Reise, type Standardsache } from '../modell/reise'
 
 export interface Eintrag {
   id: string
@@ -64,6 +66,16 @@ export function zaehle(eintraege: readonly Eintrag[]): Fortschritt {
   return { erledigt: eintraege.filter((e) => e.abgehakt).length, gesamt: eintraege.length }
 }
 
+/** Groß-/Kleinschreibung und Umlautpunkte sind egal: "fohn" findet "Föhn" */
+const vereinfacht = (text: string) =>
+  text.toLocaleLowerCase('de').replaceAll('ß', 'ss').normalize('NFD').replace(/\p{M}/gu, '')
+
+/** Einträge, deren Name alle Suchwörter enthält */
+export function suche(eintraege: readonly Eintrag[], text: string): Eintrag[] {
+  const woerter = vereinfacht(text).split(/\s+/).filter(Boolean)
+  return eintraege.filter((e) => woerter.every((wort) => vereinfacht(e.name).includes(wort)))
+}
+
 /** Gelöschte Gegenstände, die zu den aktuellen Reisedaten passen würden */
 export function geloeschteEintraege(reise: Reise): { id: string; name: string }[] {
   return erzeugePackliste(reise.daten, geltendesWetter(reise.wetter))
@@ -116,3 +128,9 @@ export function loesche(reise: Reise, eintrag: Eintrag): { reise: Reise; rueckga
 export const stelleWiederHer = (reise: Reise, id: string): Reise => passeAn(reise, id, { geloescht: undefined })
 
 export const ergaenze = (reise: Reise, gegenstand: EigenerGegenstand): Reise => ({ ...reise, eigene: [...reise.eigene, gegenstand] })
+
+/** Setzt die Standardsachen auf eine neue Liste, sofern sie dort nicht schon stehen */
+export function mitStandardsachen(reise: Reise, sachen: readonly Standardsache[]): Reise {
+  const neue = nochNichtDabei(sachen, sichtbareListe(reise)).map((s) => ({ ...s, id: neueId(), abgehakt: false }))
+  return { ...reise, eigene: [...reise.eigene, ...neue].slice(0, MAX_EIGENE) }
+}

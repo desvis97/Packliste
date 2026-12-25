@@ -13,6 +13,7 @@ const DESIGN_NAMEN: Record<Design, string> = { system: 'Wie das Gerät', hell: '
 interface Props {
   reisen: Reise[]
   vorlagen: Vorlage[]
+  anzahlStandardsachen: number
   design: Design
   onDesign: (design: Design) => void
   onMenue: (reise: Reise) => void
@@ -74,6 +75,16 @@ export function Start(props: Props) {
           </ul>
         </section>
       )}
+
+      <a href="#/standardsachen" className="karte mt-10 flex min-h-14 items-center gap-3 px-4 py-3">
+        <span className="min-w-0 grow">
+          <span className="block font-semibold">Meine Standardsachen</span>
+          <span className="block text-sm text-leise">
+            {props.anzahlStandardsachen === 0 ? 'Eigenes, das auf jeder neuen Liste steht' : `${props.anzahlStandardsachen} auf jeder neuen Liste`}
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-leise">›</span>
+      </a>
 
       <section aria-labelledby="mehr-titel" className="mt-10 space-y-3">
         <h2 id="mehr-titel" className="text-lg font-bold">Daten und Darstellung</h2>

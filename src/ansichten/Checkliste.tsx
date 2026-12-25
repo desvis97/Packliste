@@ -1,12 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Fortschrittsbalken } from '../bausteine/Fortschrittsbalken'
 import { Seitentitel } from '../bausteine/Seitentitel'
-import { ergaenze, geloeschteEintraege, hakeAb, loesche, setzeMenge, sichtbareListe, stelleWiederHer, zaehle, type Eintrag } from '../checkliste/liste'
+import { ergaenze, geloeschteEintraege, hakeAb, loesche, setzeMenge, sichtbareListe, stelleWiederHer, suche, zaehle, type Eintrag } from '../checkliste/liste'
 import { KATEGORIE_NAMEN, TRANSPORT_NAMEN, UNTERKUNFT_NAMEN } from '../modell/bezeichnungen'
 import { formatiereDatum, reisedauer } from '../modell/datum'
-import { KATEGORIEN, type Kategorie, type Reise } from '../modell/reise'
+import { KATEGORIEN, type Kategorie, type Reise, type Standardsache } from '../modell/reise'
 import { Druckansicht } from './Druckansicht'
-import { NeuerGegenstand } from './NeuerGegenstand'
+import { GegenstandDialog } from './GegenstandDialog'
 import { Wetterkarte, type Wetterstatus } from './Wetterkarte'
 import { Zeile } from './Zeile'
 
@@ -16,6 +16,7 @@ interface Props {
   onWetterLaden: () => void
   onAendern: (aenderung: (aktuell: Reise) => Reise) => void
   onMelden: (text: string, rueckgaengig: () => void) => void
+  onMerken: (sache: Standardsache) => void
   onMenue: () => void
 }
 
@@ -27,17 +28,23 @@ function fokussiereNaechstes(id: string) {
   requestAnimationFrame(() => nachbar?.focus({ preventScroll: true }))
 }
 
-export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern, onMelden, onMenue }: Props) {
+export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern, onMelden, onMerken, onMenue }: Props) {
   const [nurOffene, setNurOffene] = useState(false)
   const [zu, setZu] = useState<ReadonlySet<Kategorie>>(new Set())
   const [neuOffen, setNeuOffen] = useState(false)
+  const [suchtext, setSuchtext] = useState('')
+  const suchfeld = useRef<HTMLInputElement>(null)
+  const listenanfang = useRef<HTMLDivElement>(null)
+  const sucht = suchtext.trim() !== ''
 
   const eintraege = sichtbareListe(reise)
   const gesamt = zaehle(eintraege)
   const geloescht = geloeschteEintraege(reise)
+  // Die Suche geht immer durch die ganze Liste, auch durch Abgehaktes und Eingeklapptes
+  const treffer = sucht ? suche(eintraege, suchtext) : nurOffene ? eintraege.filter((e) => !e.abgehakt) : eintraege
   const gruppen = KATEGORIEN.map((kategorie) => {
     const alle = eintraege.filter((e) => e.kategorie === kategorie)
-    return { kategorie, stand: zaehle(alle), sichtbar: nurOffene ? alle.filter((e) => !e.abgehakt) : alle }
+    return { kategorie, stand: zaehle(alle), sichtbar: treffer.filter((e) => e.kategorie === kategorie) }
   }).filter((g) => g.sichtbar.length > 0)
   const allesZu = gruppen.length > 0 && gruppen.every((g) => zu.has(g.kategorie))
 
@@ -57,8 +64,17 @@ export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern, onMe
     })
 
   const haken = (eintrag: Eintrag, wert: boolean) => {
-    if (nurOffene && wert) fokussiereNaechstes(eintrag.id)
+    if (nurOffene && !sucht && wert) fokussiereNaechstes(eintrag.id)
     onAendern((r) => hakeAb(r, eintrag, wert))
+  }
+
+  const aendereSuche = (text: string) => {
+    setSuchtext(text)
+    // Weiter unten auf der Seite würden Treffer sonst hinter dem Kopf verschwinden
+    requestAnimationFrame(() => {
+      const anfang = listenanfang.current
+      if (anfang && anfang.getBoundingClientRect().top < 0) anfang.scrollIntoView({ block: 'start' })
+    })
   }
 
   const entferne = (eintrag: Eintrag) => {
@@ -92,9 +108,48 @@ export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern, onMe
           <span>{gesamt.gesamt ? Math.floor((gesamt.erledigt / gesamt.gesamt) * 100) : 0} %</span>
         </p>
         <Fortschrittsbalken {...gesamt} />
+        <div className="relative mt-3">
+          <input
+            ref={suchfeld}
+            type="search"
+            enterKeyHint="search"
+            aria-label="Liste durchsuchen"
+            placeholder="Suchen"
+            autoComplete="off"
+            className="eingabe pr-12! [&::-webkit-search-cancel-button]:hidden"
+            value={suchtext}
+            onChange={(e) => aendereSuche(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur() // schließt die Bildschirmtastatur
+              if (e.key === 'Escape') setSuchtext('')
+            }}
+          />
+          {suchtext && (
+            <button
+              type="button"
+              aria-label="Suche leeren"
+              className="absolute inset-y-0 right-0 w-12 text-xl text-leise"
+              onClick={() => {
+                setSuchtext('')
+                suchfeld.current?.focus()
+              }}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
+        </div>
+        <p role="status" className="sr-only">{sucht && `${treffer.length} Treffer`}</p>
       </div>
+      <div ref={listenanfang} className="scroll-mt-36" />
 
-      {gruppen.length > 0 && (
+      {sucht && gruppen.length === 0 && (
+        <div className="karte mt-4 p-6 text-center">
+          <p className="wrap-anywhere">„{suchtext.trim()}“ steht nicht auf der Liste.</p>
+          <button type="button" className="taste taste-neben mt-4 w-full" onClick={() => setNeuOffen(true)}>Jetzt ergänzen</button>
+        </div>
+      )}
+
+      {!sucht && gruppen.length > 0 && (
         <button
           type="button"
           className="-ml-2 min-h-12 px-2 font-semibold text-akzent"
@@ -104,7 +159,7 @@ export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern, onMe
         </button>
       )}
 
-      {gruppen.length === 0 && (
+      {!sucht && gruppen.length === 0 && (
         <p className="karte mt-4 p-6 text-center">
           {gesamt.gesamt > 0 ? 'Alles gepackt. Gute Reise!' : 'Die Liste ist leer. Ergänze unten einen eigenen Gegenstand.'}
         </p>
@@ -112,13 +167,14 @@ export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern, onMe
 
       <div className="space-y-4">
         {gruppen.map(({ kategorie, stand, sichtbar }) => {
-          const offen = !zu.has(kategorie)
+          const offen = sucht || !zu.has(kategorie)
           return (
             <section key={kategorie} className="karte overflow-clip" aria-labelledby={`titel-${kategorie}`}>
               <h2 id={`titel-${kategorie}`}>
                 <button
                   type="button"
                   aria-expanded={offen}
+                  disabled={sucht}
                   aria-controls={`inhalt-${kategorie}`}
                   className="block w-full px-4 py-3 text-left -outline-offset-3!"
                   onClick={() => schalte(kategorie)}
@@ -176,7 +232,8 @@ export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern, onMe
             <button
               type="button"
               aria-pressed={nurOffene}
-              className={`taste px-3! ${nurOffene ? 'border border-akzent bg-auswahl' : 'taste-neben'}`}
+              disabled={sucht}
+              className={`taste px-3! disabled:opacity-40 ${nurOffene ? 'border border-akzent bg-auswahl' : 'taste-neben'}`}
               onClick={() => setNurOffene(!nurOffene)}
             >
               {nurOffene && <span aria-hidden="true">✓</span>} Nur offene
@@ -189,10 +246,15 @@ export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern, onMe
       </div>
 
       {neuOffen && (
-        <NeuerGegenstand
+        <GegenstandDialog
+          titel="Eigener Gegenstand"
+          start={sucht ? { name: suchtext.trim() } : undefined}
+          absenden="Hinzufügen"
+          mitMerken
           onSchliessen={() => setNeuOffen(false)}
-          onErgaenzen={(gegenstand) => {
-            onAendern((r) => ergaenze(r, gegenstand))
+          onFertig={(gegenstand, merken) => {
+            onAendern((r) => ergaenze(r, { ...gegenstand, abgehakt: false }))
+            if (merken) onMerken(gegenstand)
             setZu((alt) => new Set([...alt].filter((k) => k !== gegenstand.kategorie)))
           }}
         />

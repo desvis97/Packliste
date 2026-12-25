@@ -5,20 +5,24 @@ import { Formular } from './ansichten/Formular'
 import { entwurfAus, entwurfAusVorlage, leererEntwurf } from './ansichten/formularlogik'
 import { Import } from './ansichten/Import'
 import { Reisemenue, type Reiseaktionen } from './ansichten/Reisemenue'
+import { Standardsachen } from './ansichten/Standardsachen'
 import { Start } from './ansichten/Start'
+import { mitStandardsachen } from './checkliste/liste'
 import { Meldungsleiste, type Meldung } from './bausteine/Meldungsleiste'
 import { useDesign } from './bausteine/design'
 import { neueId } from './modell/id'
 import { heute } from './modell/datum'
 import { dupliziere, vorlageAus } from './modell/kopie'
-import type { Extra, Reise, Reisedaten, Vorlage } from './modell/reise'
+import type { Extra, Reise, Reisedaten, Standardsache, Vorlage } from './modell/reise'
+import { merke, nochNichtDabei } from './modell/standardsachen'
 import type { Wetterstatus } from './ansichten/Wetterkarte'
 import { leiteMerkmaleAb } from './wetter/ableitung'
 import { brauchtWetter } from './wetter/aktualitaet'
 import { ermittleWetter, Wetterfehler } from './wetter/openMeteo'
 import { erstelleBackup, fuehreZusammen, liesBackup } from './speicher/backup'
 import {
-  entferneReise, entferneVorlage, ladeExtras, ladeReisen, ladeVorlagen, speichereAlles, speichereExtras, speichereReise, speichereVorlage,
+  entferneReise, entferneVorlage, ladeExtras, ladeReisen, ladeStandardsachen, ladeVorlagen, speichereAlles, speichereExtras, speichereReise,
+  speichereStandardsachen, speichereVorlage,
 } from './speicher/db'
 
 /** Seiten liegen im URL-Fragment (#/reise/...): läuft auf GitHub Pages, und die Zurück-Taste funktioniert. */
@@ -45,6 +49,7 @@ export function App() {
   const [reisen, setReisen] = useState<Reise[] | null>(null)
   const [extras, setExtras] = useState<Extra[]>([])
   const [vorlagen, setVorlagen] = useState<Vorlage[]>([])
+  const [standardsachen, setStandardsachen] = useState<Standardsache[]>([])
   const [meldung, setMeldung] = useState<Meldung | null>(null)
   const [menueFuer, setMenueFuer] = useState<string | null>(null)
   const [stoerung, setStoerung] = useState('')
@@ -68,8 +73,9 @@ export function App() {
   const meldeSpeicherfehler = () => setStoerung('Speichern nicht möglich. Deine Änderungen gehen beim Schließen verloren.')
 
   useEffect(() => {
-    Promise.all([ladeReisen(), ladeExtras(), ladeVorlagen()])
-      .then(([geladen, gemerkt, gespeicherteVorlagen]) => {
+    Promise.all([ladeReisen(), ladeExtras(), ladeVorlagen(), ladeStandardsachen()])
+      .then(([geladen, gemerkt, gespeicherteVorlagen, sachen]) => {
+        setStandardsachen(sachen)
         setVorlagen(gespeicherteVorlagen)
         uebernimm(geladen.reisen)
         setExtras(gemerkt)
@@ -124,6 +130,16 @@ export function App() {
     melde(`Vorlage „${vorlage.name}“ gelöscht`, () => sichereVorlage(vorlage))
   }
 
+  const sichereStandardsachen = (neu: Standardsache[]) => {
+    setStandardsachen(neu)
+    speichereStandardsachen(neu).catch(meldeSpeicherfehler)
+  }
+  const loescheStandardsache = (sache: Standardsache) => {
+    const rest = standardsachen.filter((s) => s.id !== sache.id)
+    sichereStandardsachen(rest)
+    melde(`„${sache.name}“ gelöscht`, () => sichereStandardsachen(merke(rest, sache)))
+  }
+
   const aktionen: Reiseaktionen = {
     umbenennen: (r, name) => aendere(r.id, (alt) => ({ ...alt, name })),
     dupliziere: (r) => {
@@ -145,7 +161,7 @@ export function App() {
   }
 
   const speichereBackup = () => {
-    const adresse = URL.createObjectURL(new Blob([erstelleBackup({ reisen: aktuell.current, vorlagen, extras })], { type: 'application/json' }))
+    const adresse = URL.createObjectURL(new Blob([erstelleBackup({ reisen: aktuell.current, vorlagen, extras, standardsachen })], { type: 'application/json' }))
     const verweis = document.createElement('a')
     verweis.href = adresse
     verweis.download = `packliste-backup-${heute()}.json`
@@ -157,11 +173,14 @@ export function App() {
       const backup = liesBackup(await datei.text())
       const neueReisen = fuehreZusammen(aktuell.current, backup.reisen)
       const neueVorlagen = fuehreZusammen(vorlagen, backup.vorlagen)
-      await speichereAlles(neueReisen.uebernommen, neueVorlagen.uebernommen)
+      const neueSachen = nochNichtDabei(backup.standardsachen, standardsachen).map((s) => ({ ...s, id: neueId() }))
+      const alleSachen = [...standardsachen, ...neueSachen]
+      await speichereAlles(neueReisen.uebernommen, neueVorlagen.uebernommen, alleSachen)
+      setStandardsachen(alleSachen)
       uebernimm(neueReisen.alle)
       setVorlagen(neueVorlagen.alle)
       if (extras.length === 0) merkeExtras(backup.extras)
-      melde(`Übernommen: ${neueReisen.uebernommen.length} von ${backup.reisen.length} Reisen, ${neueVorlagen.uebernommen.length} von ${backup.vorlagen.length} Vorlagen. Der Rest war schon aktuell.`)
+      melde(`Übernommen: ${neueReisen.uebernommen.length} von ${backup.reisen.length} Reisen, ${neueVorlagen.uebernommen.length} von ${backup.vorlagen.length} Vorlagen, ${neueSachen.length} von ${backup.standardsachen.length} Standardsachen. Der Rest war schon aktuell.`)
     } catch (fehler) {
       melde(fehler instanceof Error ? fehler.message : 'Das Backup konnte nicht eingespielt werden.')
     }
@@ -176,12 +195,13 @@ export function App() {
 
   const legeAn = (daten: Reisedaten, vorlage?: Vorlage) => {
     merkeExtras(daten.extras)
-    oeffneNeue({
+    const neu: Reise = {
       id: neueId(), name: daten.ziel.name, erstelltAm: jetzt(), geaendertAm: jetzt(), daten,
       wetter: { tage: [], ermittelt: [], manuell: null },
       anpassungen: vorlage?.anpassungen ?? {},
       eigene: vorlage?.eigene.map((g) => ({ ...g, id: neueId() })) ?? [],
-    })
+    }
+    oeffneNeue(mitStandardsachen(neu, standardsachen))
   }
 
   const [, seite, id, unterseite] = fragment.split('/')
@@ -214,6 +234,9 @@ export function App() {
         />
       )
     }
+    if (seite === 'standardsachen') {
+      return <Standardsachen sachen={standardsachen} onSpeichern={(sache) => sichereStandardsachen(merke(standardsachen, sache))} onLoeschen={loescheStandardsache} />
+    }
     if (reise && unterseite === 'bearbeiten') {
       return (
         <Formular
@@ -245,6 +268,10 @@ export function App() {
           onWetterLaden={() => void ladeWetter(reise)}
           onAendern={(aenderung) => aendere(reise.id, aenderung)}
           onMelden={melde}
+          onMerken={(sache) => {
+            sichereStandardsachen(merke(standardsachen, { ...sache, id: neueId() }))
+            melde(`„${sache.name}“ steht ab jetzt auf jeder neuen Liste.`)
+          }}
           onMenue={() => setMenueFuer(reise.id)}
         />
       )
@@ -253,6 +280,7 @@ export function App() {
       <Start
         reisen={reisen}
         vorlagen={vorlagen}
+        anzahlStandardsachen={standardsachen.length}
         design={design}
         onDesign={setDesign}
         onMenue={(r) => setMenueFuer(r.id)}

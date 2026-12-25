@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { z } from 'zod'
-import { EXTRAS, reiseSchema, vorlageSchema, type Extra, type Reise, type Vorlage } from '../modell/reise'
+import { EXTRAS, reiseSchema, standardsacheSchema, vorlageSchema, type Extra, type Reise, type Standardsache, type Vorlage } from '../modell/reise'
 
 interface Schema extends DBSchema {
   reisen: { key: string; value: Reise }
@@ -58,11 +58,12 @@ export async function entferneVorlage(id: string): Promise<void> {
 }
 
 /** Schreibt importierte Einträge ganz oder gar nicht */
-export async function speichereAlles(reisen: Reise[], vorlagen: Vorlage[]): Promise<void> {
-  const vorgang = (await db()).transaction(['reisen', 'vorlagen'], 'readwrite')
+export async function speichereAlles(reisen: Reise[], vorlagen: Vorlage[], standardsachen: Standardsache[]): Promise<void> {
+  const vorgang = (await db()).transaction(['reisen', 'vorlagen', 'einstellungen'], 'readwrite')
   await Promise.all([
     ...reisen.map((r) => vorgang.objectStore('reisen').put(r)),
     ...vorlagen.map((v) => vorgang.objectStore('vorlagen').put(v)),
+    vorgang.objectStore('einstellungen').put(standardsachen, 'standardsachen'),
     vorgang.done,
   ])
 }
@@ -74,4 +75,13 @@ export async function ladeExtras(): Promise<Extra[]> {
 
 export async function speichereExtras(extras: Extra[]): Promise<void> {
   await (await db()).put('einstellungen', extras, 'extras')
+}
+
+export async function ladeStandardsachen(): Promise<Standardsache[]> {
+  const roh = await (await db()).get('einstellungen', 'standardsachen')
+  return Array.isArray(roh) ? roh.flatMap((eintrag) => standardsacheSchema.safeParse(eintrag).data ?? []) : []
+}
+
+export async function speichereStandardsachen(sachen: Standardsache[]): Promise<void> {
+  await (await db()).put('einstellungen', sachen, 'standardsachen')
 }

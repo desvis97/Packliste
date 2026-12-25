@@ -3,7 +3,7 @@ import { openDB } from 'idb'
 import { expect, it } from 'vitest'
 import type { Reise } from '../modell/reise'
 import { vorlageAus } from '../modell/kopie'
-import { entferneReise, entferneVorlage, ladeExtras, ladeReisen, ladeVorlagen, speichereAlles, speichereExtras, speichereReise } from './db'
+import { entferneReise, entferneVorlage, ladeExtras, ladeReisen, ladeStandardsachen, ladeVorlagen, speichereAlles, speichereExtras, speichereReise } from './db'
 
 const reise = (id: string, geaendertAm: string): Reise => ({
   id, name: id, erstelltAm: '2026-12-01T00:00:00.000Z', geaendertAm,
@@ -28,7 +28,8 @@ it('speichert, überschreibt und sortiert Reisen; beschädigte Einträge stören
 it('schreibt Importe gesammelt und löscht einzeln', async () => {
   const neu = reise('import', '2026-12-03T00:00:00.000Z')
   const vorlage = vorlageAus(neu, 'Vorlage')
-  await speichereAlles([neu], [vorlage])
+  await speichereAlles([neu], [vorlage], [{ id: 's', name: 'Kissen', kategorie: 'transport', menge: 1 }])
+  expect(await ladeStandardsachen()).toEqual([{ id: 's', name: 'Kissen', kategorie: 'transport', menge: 1 }])
   expect((await ladeReisen()).reisen[0]).toEqual(neu)
   expect(await ladeVorlagen()).toEqual([vorlage])
   await entferneReise(neu.id)

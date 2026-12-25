@@ -1,10 +1,11 @@
 import { z } from 'zod'
-import { EXTRAS, reiseSchema, vorlageSchema, type Extra, type Reise, type Vorlage } from '../modell/reise'
+import { EXTRAS, reiseSchema, standardsacheSchema, vorlageSchema, type Extra, type Reise, type Standardsache, type Vorlage } from '../modell/reise'
 
 export interface Bestand {
   reisen: Reise[]
   vorlagen: Vorlage[]
   extras: Extra[]
+  standardsachen: Standardsache[]
 }
 
 const backupSchema = z.object({
@@ -14,6 +15,8 @@ const backupSchema = z.object({
   reisen: z.array(reiseSchema).max(5000),
   vorlagen: z.array(vorlageSchema).max(5000),
   extras: z.array(z.enum(EXTRAS)),
+  // Fehlt in Backups vor Version 1.2
+  standardsachen: z.array(standardsacheSchema).max(5000).default([]),
 })
 
 export function erstelleBackup(bestand: Bestand): string {
@@ -29,8 +32,8 @@ export function liesBackup(text: string): Bestand {
   }
   const ergebnis = backupSchema.safeParse(roh)
   if (!ergebnis.success) throw new Error('Die Datei ist kein gültiges Packlisten-Backup. Es wurde nichts geändert.')
-  const { reisen, vorlagen, extras } = ergebnis.data
-  return { reisen, vorlagen, extras }
+  const { reisen, vorlagen, extras, standardsachen } = ergebnis.data
+  return { reisen, vorlagen, extras, standardsachen }
 }
 
 /** Neue Einträge kommen dazu, bei gleicher ID gewinnt der jüngere Stand. Gelöscht wird nie etwas. */

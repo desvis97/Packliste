@@ -62,8 +62,12 @@ describe('Kopien', () => {
 })
 
 describe('Backup', () => {
-  const bestand = { reisen: [reise], vorlagen: [vorlageAus(reise, 'Strand')], extras: reise.daten.extras }
+  const bestand = { reisen: [reise], vorlagen: [vorlageAus(reise, 'Strand')], extras: reise.daten.extras, standardsachen: [{ id: 's', name: 'Kissen', kategorie: 'transport' as const, menge: 1 }] }
   it('übersteht Export und Import unverändert', () => expect(liesBackup(erstelleBackup(bestand))).toEqual(bestand))
+  it('liest auch Backups aus Version 1.0 ohne Standardsachen', () => {
+    const { standardsachen: _, ...alt } = bestand
+    expect(liesBackup(erstelleBackup(alt as typeof bestand)).standardsachen).toEqual([])
+  })
   it('lehnt ungültige Dateien ganz ab', () => {
     expect(() => liesBackup('kein json')).toThrow('kein lesbares')
     expect(() => liesBackup(erstelleBackup({ ...bestand, reisen: [reise, { ...reise, name: '' }] }))).toThrow('nichts geändert')

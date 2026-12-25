@@ -33,9 +33,13 @@ Heißt dein Repository anders, passe `base` in `vite.config.ts` an. Groß- und K
 
 ## Eigene Gegenstände ergänzen
 
-**Nur für eine Reise:** in der App auf „+ Ergänzen“ tippen. Für mehrere Reisen speicherst du die Liste über „Mehr“ als Vorlage.
+**Nur für eine Reise:** in der App auf „+ Ergänzen“ tippen.
 
-**Dauerhaft für alle Reisen:** eine Zeile in `src/daten/katalog.ts` ergänzen. Zum Beispiel ein Skizzenbuch, das bei Städtetrips und beim Wandern erscheint:
+**Für jede neue Reise:** beim Ergänzen „Auch für künftige Reisen“ ankreuzen oder in der Übersicht „Meine Standardsachen“ öffnen. Bestehende Reisen ändern sich nicht.
+
+**Für ähnliche Reisen:** eine Liste über „Mehr“ als Vorlage speichern.
+
+**Mit eigenen Regeln, z. B. nur beim Wandern:** eine Zeile in `src/daten/katalog.ts` ergänzen. Zum Beispiel ein Skizzenbuch, das bei Städtetrips und beim Wandern erscheint:
 
 ```ts
 { id: 'skizzenbuch', name: 'Skizzenbuch', kategorie: 'aktivitaeten', regeln: [stadt, wandern] },
