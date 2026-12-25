@@ -29,7 +29,8 @@ So bleiben Häkchen, Mengen, Löschungen und eigene Gegenstände erhalten, wenn 
 ## Festlegungen
 
 - An- und Abreisetag zählen beide als Reisetag.
-- Ziel sind etwa 70–100 Gegenstände pro Reise, bei Camping mit Auto etwas mehr; Kategorien sind einklappbar.
+- Die Datendatei übernimmt die eigenen Vorlagen (Strand, Camping, allgemein); jeder Punkt ist ein eigener Eintrag. Kategorien sind einklappbar.
+- Persönliches (Schminke, Haarstyling, Rasur usw.) erscheint nur, wenn es im Formular als Extra gewählt ist. Die Auswahl wird für die nächste Reise gemerkt.
 - Passt ein Gegenstand nach einer Änderung nicht mehr, verschwindet er, außer er wurde abgehakt oder seine Menge geändert. Dann bleibt er mit Hinweis stehen.
 - Wetter nach Tageshöchstwert: heiß ab 25 °C, kalt unter 12 °C, dazwischen mild. Ein Merkmal zählt ab einem Viertel der Tage, Schnee ab einem Tag.
 - Geteilte Links enthalten Ziel, Reisedaten und Gegenstände, aber keine Häkchen.

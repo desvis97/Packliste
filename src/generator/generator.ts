@@ -22,6 +22,7 @@ export function trifftZu(b: Bedingung, daten: Reisedaten, wetter: readonly Wette
     enthaelt(b.unterkunft, [daten.unterkunft]) &&
     enthaelt(b.gepaeck, daten.gepaeck ? [daten.gepaeck] : []) &&
     enthaelt(b.aktivitaet, daten.aktivitaeten) &&
+    enthaelt(b.extra, daten.extras) &&
     enthaelt(b.wetter, wetter) &&
     (b.waschmoeglichkeit === undefined || b.waschmoeglichkeit === daten.waschmoeglichkeit) &&
     (b.mindestTage === undefined || reisedauer(daten.start, daten.ende) >= b.mindestTage)

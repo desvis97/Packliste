@@ -11,6 +11,18 @@ export const TRANSPORTMITTEL = ['flugzeug', 'auto'] as const
 export const UNTERKUENFTE = ['hotel', 'ferienwohnung', 'camping'] as const
 export const GEPAECKARTEN = ['handgepaeck', 'aufgabegepaeck'] as const
 export const AKTIVITAETEN = ['strand', 'wandern', 'ski', 'staedtetrip', 'sport', 'geschaeftsreise'] as const
+/** Persönliche Dinge, die nur auf Wunsch auf die Liste kommen */
+export const EXTRAS = [
+  'schminke',
+  'haarstyling',
+  'rasur',
+  'periode',
+  'verhuetung',
+  'zahnspange',
+  'nasenspuelung',
+  'kleider',
+  'accessoires',
+] as const
 export const WETTERMERKMALE = ['heiss', 'mild', 'kalt', 'regen', 'schnee'] as const
 export const KATEGORIEN = [
   'dokumente',
@@ -54,6 +66,7 @@ export const reisedatenSchema = z
     gepaeck: z.enum(GEPAECKARTEN).nullable(),
     aktivitaeten: z.array(z.enum(AKTIVITAETEN)).transform(ohneDoppelte),
     waschmoeglichkeit: z.boolean(),
+    extras: z.array(z.enum(EXTRAS)).transform(ohneDoppelte),
   })
   .superRefine((daten, ctx) => {
     if (istDatum(daten.start) && istDatum(daten.ende)) {
@@ -124,6 +137,7 @@ export type Transportmittel = (typeof TRANSPORTMITTEL)[number]
 export type Unterkunft = (typeof UNTERKUENFTE)[number]
 export type Gepaeckart = (typeof GEPAECKARTEN)[number]
 export type Aktivitaet = (typeof AKTIVITAETEN)[number]
+export type Extra = (typeof EXTRAS)[number]
 export type Wettermerkmal = (typeof WETTERMERKMALE)[number]
 export type Kategorie = (typeof KATEGORIEN)[number]
 export type Reiseziel = z.infer<typeof reisezielSchema>

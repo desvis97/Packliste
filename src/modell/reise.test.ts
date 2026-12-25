@@ -11,6 +11,7 @@ const kreta = {
   gepaeck: 'aufgabegepaeck',
   aktivitaeten: ['strand'],
   waschmoeglichkeit: false,
+  extras: ['rasur'],
 }
 
 describe('Datum', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { KATALOG } from '../daten/katalog'
 import type { Gegenstand } from '../modell/katalog'
-import { AKTIVITAETEN, KATEGORIEN, UNTERKUENFTE, WETTERMERKMALE, type Reisedaten, type Wettermerkmal } from '../modell/reise'
+import { AKTIVITAETEN, EXTRAS, KATEGORIEN, UNTERKUENFTE, WETTERMERKMALE, type Reisedaten, type Wettermerkmal } from '../modell/reise'
 import { berechneMenge, erzeugePackliste } from './generator'
 
 const basis: Reisedaten = {
@@ -13,6 +13,7 @@ const basis: Reisedaten = {
   gepaeck: 'aufgabegepaeck',
   aktivitaeten: [],
   waschmoeglichkeit: false,
+  extras: [],
 }
 
 function packe(aenderung: Partial<Reisedaten>, wetter: Wettermerkmal[] = []) {
@@ -84,13 +85,13 @@ describe('Alle Kombinationen', () => {
           const aktivitaeten = AKTIVITAETEN.filter((_, i) => a & (1 << i))
           for (let w = 0; w < 2 ** WETTERMERKMALE.length; w++) {
             const wetter = WETTERMERKMALE.filter((_, i) => w & (1 << i))
-            const { liste, hat } = packe({ ...weg, unterkunft, aktivitaeten, waschmoeglichkeit: a % 2 === 0 }, wetter)
+            const { liste, hat } = packe({ ...weg, unterkunft, aktivitaeten, waschmoeglichkeit: a % 2 === 0, extras: a & 2 ? [...EXTRAS] : [] }, wetter)
             const ids = liste.map((g) => g.id)
             ids.forEach((id) => gesehen.add(id))
             if (new Set(ids).size !== ids.length) throw new Error('Duplikat')
             if (liste.some((g) => !Number.isInteger(g.menge) || g.menge < 1 || g.gruende.length === 0)) throw new Error('Menge oder Grund')
             if (weg.transport === 'flugzeug' && (hat('gaskocher') || hat('gaskartusche'))) throw new Error('Gas im Flugzeug')
-            if (weg.gepaeck === 'handgepaeck' && hat('taschenmesser')) throw new Error('Messer im Handgepäck')
+            if (weg.gepaeck === 'handgepaeck' && (hat('taschenmesser') || hat('kuechenmesser'))) throw new Error('Messer im Handgepäck')
           }
         }
       })
@@ -106,7 +107,7 @@ describe('Transport und Camping', () => {
     const p = packe({})
     expect(p.eintrag('fluessigkeitsbeutel')?.hinweis).toMatch(/Flüssigkeiten.*prüfen/)
     expect(p.eintrag('powerbank')?.hinweis).toMatch(/Handgepäck.*prüfen/)
-    expect(p.hat('warnwesten') || p.hat('fuehrerschein')).toBe(false)
+    expect(p.hat('warnwesten') || p.hat('fahrzeugschein')).toBe(false)
   })
   it('Camping mit Flugzeug: Kocher vor Ort kaufen; mit Auto: Kocher einpacken', () => {
     const flug = packe({ unterkunft: 'camping' })
@@ -114,6 +115,17 @@ describe('Transport und Camping', () => {
     const auto = packe({ unterkunft: 'camping', transport: 'auto', gepaeck: null })
     expect(auto.hat('gaskocher') && auto.hat('gaskartusche')).toBe(true)
     expect(auto.hat('kocher-vor-ort')).toBe(false)
+  })
+})
+
+describe('Persönliche Extras', () => {
+  it('erscheinen nur, wenn sie ausgewählt sind', () => {
+    const ohne = packe({})
+    for (const id of ['schminke', 'lockenstab', 'rasierer', 'tampons', 'kondome', 'zahnspange', 'bhs']) expect(ohne.hat(id), id).toBe(false)
+    const mit = packe({ extras: ['schminke'] })
+    expect(mit.hat('schminke') && mit.hat('make-up-entferner')).toBe(true)
+    expect(mit.hat('lockenstab')).toBe(false)
+    expect(mit.eintrag('schminke')?.gruende).toEqual(['Persönliches Extra: Schminke'])
   })
 })
 
@@ -125,7 +137,7 @@ describe('Beispielreisen', () => {
   }
   it('a) 10 Tage Kreta im August, Flugzeug, Hotel, Strand', () => {
     const p = packe({ aktivitaeten: ['strand'] }, ['heiss'])
-    pruefe(p, ['ausweis', 'bordkarte', 'badesachen', 'sonnencreme', 'strandtuch', 'sonnenhut', 'sandalen'], ['winterjacke', 'zelt', 'warnwesten', 'regenjacke', 'hausschuhe', 'eiskratzer'])
+    pruefe(p, ['ausweis', 'bordkarte', 'badesachen', 'sonnencreme', 'strandtuch', 'sonnenhut', 'sandalen'], ['winterjacke', 'zelt', 'warnwesten', 'regenjacke', 'bettwaesche', 'eiskratzer'])
     expect(p.menge('unterwaesche')).toBe(11)
     expect(p.menge('badesachen')).toBe(2)
   })

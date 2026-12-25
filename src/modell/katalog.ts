@@ -1,6 +1,6 @@
-import type { Aktivitaet, Gepaeckart, Kategorie, Transportmittel, Unterkunft, Wettermerkmal } from './reise'
+import type { Aktivitaet, Extra, Gepaeckart, Kategorie, Transportmittel, Unterkunft, Wettermerkmal } from './reise'
 
-/** Aufbau der Datendatei mit Gegenständen und Regeln (Inhalt folgt in Schritt 2). */
+/** Aufbau der Datendatei mit Gegenständen und Regeln. */
 
 /**
  * Alle angegebenen Felder müssen zutreffen (UND); innerhalb eines Feldes
@@ -12,6 +12,7 @@ export interface Bedingung {
   gepaeck?: Gepaeckart[]
   aktivitaet?: Aktivitaet[]
   wetter?: Wettermerkmal[]
+  extra?: Extra[]
   waschmoeglichkeit?: boolean
   mindestTage?: number
 }
