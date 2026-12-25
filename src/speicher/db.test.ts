@@ -2,7 +2,8 @@ import 'fake-indexeddb/auto'
 import { openDB } from 'idb'
 import { expect, it } from 'vitest'
 import type { Reise } from '../modell/reise'
-import { ladeExtras, ladeReisen, speichereExtras, speichereReise } from './db'
+import { vorlageAus } from '../modell/kopie'
+import { entferneReise, entferneVorlage, ladeExtras, ladeReisen, ladeVorlagen, speichereAlles, speichereExtras, speichereReise } from './db'
 
 const reise = (id: string, geaendertAm: string): Reise => ({
   id, name: id, erstelltAm: '2026-12-01T00:00:00.000Z', geaendertAm,
@@ -22,6 +23,18 @@ it('speichert, überschreibt und sortiert Reisen; beschädigte Einträge stören
   const roh = await openDB('packliste')
   await roh.put('reisen', { id: 'kaputt' })
   expect(await ladeReisen()).toEqual({ reisen: [neu, { ...alt, name: 'umbenannt' }], unlesbar: 1 })
+})
+
+it('schreibt Importe gesammelt und löscht einzeln', async () => {
+  const neu = reise('import', '2026-12-03T00:00:00.000Z')
+  const vorlage = vorlageAus(neu, 'Vorlage')
+  await speichereAlles([neu], [vorlage])
+  expect((await ladeReisen()).reisen[0]).toEqual(neu)
+  expect(await ladeVorlagen()).toEqual([vorlage])
+  await entferneReise(neu.id)
+  await entferneVorlage(vorlage.id)
+  expect((await ladeReisen()).reisen.map((r) => r.id)).not.toContain('import')
+  expect(await ladeVorlagen()).toEqual([])
 })
 
 it('merkt sich die Extras', async () => {

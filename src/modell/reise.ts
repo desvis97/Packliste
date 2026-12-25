@@ -50,37 +50,35 @@ export const reisezielSchema = z.object({
   /** Region und Land zur Unterscheidung gleichnamiger Orte */
   zusatz: z.string().max(200).optional(),
   /** Fehlt, wenn der Ort offline nur als Text eingegeben wurde */
-  koordinaten: z
-    .object({ breite: z.number().min(-90).max(90), laenge: z.number().min(-180).max(180) })
-    .optional(),
+  koordinaten: z.object({ breite: z.number().min(-90).max(90), laenge: z.number().min(-180).max(180) }).optional(),
 })
 
-export const reisedatenSchema = z
-  .object({
-    ziel: reisezielSchema,
-    start: datum,
-    ende: datum,
-    transport: z.enum(TRANSPORTMITTEL),
-    unterkunft: z.enum(UNTERKUENFTE),
-    /** Nur bei Flugreisen gesetzt, sonst null */
-    gepaeck: z.enum(GEPAECKARTEN).nullable(),
-    aktivitaeten: z.array(z.enum(AKTIVITAETEN)).transform(ohneDoppelte),
-    waschmoeglichkeit: z.boolean(),
-    extras: z.array(z.enum(EXTRAS)).transform(ohneDoppelte),
-  })
-  .superRefine((daten, ctx) => {
-    if (istDatum(daten.start) && istDatum(daten.ende)) {
-      const tage = reisedauer(daten.start, daten.ende)
-      if (tage < 1) {
-        ctx.addIssue({ code: 'custom', path: ['ende'], message: 'Das Enddatum liegt vor dem Startdatum' })
-      } else if (tage > MAX_REISETAGE) {
-        ctx.addIssue({ code: 'custom', path: ['ende'], message: `Höchstens ${MAX_REISETAGE} Tage möglich` })
-      }
+const reisedatenFelder = z.object({
+  ziel: reisezielSchema,
+  start: datum,
+  ende: datum,
+  transport: z.enum(TRANSPORTMITTEL),
+  unterkunft: z.enum(UNTERKUENFTE),
+  /** Nur bei Flugreisen gesetzt, sonst null */
+  gepaeck: z.enum(GEPAECKARTEN).nullable(),
+  aktivitaeten: z.array(z.enum(AKTIVITAETEN)).transform(ohneDoppelte),
+  waschmoeglichkeit: z.boolean(),
+  extras: z.array(z.enum(EXTRAS)).transform(ohneDoppelte),
+})
+
+export const reisedatenSchema = reisedatenFelder.superRefine((daten, ctx) => {
+  if (istDatum(daten.start) && istDatum(daten.ende)) {
+    const tage = reisedauer(daten.start, daten.ende)
+    if (tage < 1) {
+      ctx.addIssue({ code: 'custom', path: ['ende'], message: 'Das Enddatum liegt vor dem Startdatum' })
+    } else if (tage > MAX_REISETAGE) {
+      ctx.addIssue({ code: 'custom', path: ['ende'], message: `Höchstens ${MAX_REISETAGE} Tage möglich` })
     }
-    if ((daten.transport === 'flugzeug') !== (daten.gepaeck !== null)) {
-      ctx.addIssue({ code: 'custom', path: ['gepaeck'], message: 'Gepäckart gehört genau zu Flugreisen' })
-    }
-  })
+  }
+  if ((daten.transport === 'flugzeug') !== (daten.gepaeck !== null)) {
+    ctx.addIssue({ code: 'custom', path: ['gepaeck'], message: 'Gepäckart gehört genau zu Flugreisen' })
+  }
+})
 
 export const wettertagSchema = z.object({
   datum,
@@ -133,6 +131,16 @@ export const reiseSchema = z.object({
   eigene: z.array(eigenerGegenstandSchema).max(500),
 })
 
+/** Eine Liste ohne Ziel, Zeitraum, Wetter und Häkchen, als Ausgangspunkt für neue Reisen */
+export const vorlageSchema = z.object({
+  id,
+  name,
+  geaendertAm: zeitpunkt,
+  daten: reisedatenFelder.omit({ ziel: true, start: true, ende: true }),
+  anpassungen: reiseSchema.shape.anpassungen,
+  eigene: reiseSchema.shape.eigene,
+})
+
 export type Transportmittel = (typeof TRANSPORTMITTEL)[number]
 export type Unterkunft = (typeof UNTERKUENFTE)[number]
 export type Gepaeckart = (typeof GEPAECKARTEN)[number]
@@ -147,6 +155,7 @@ export type Wetter = z.infer<typeof wetterSchema>
 export type Anpassung = z.infer<typeof anpassungSchema>
 export type EigenerGegenstand = z.infer<typeof eigenerGegenstandSchema>
 export type Reise = z.infer<typeof reiseSchema>
+export type Vorlage = z.infer<typeof vorlageSchema>
 
 /** Die Merkmale, die für die Packliste zählen */
 export function geltendesWetter(wetter: Wetter): Wettermerkmal[] {

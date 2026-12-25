@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Checkliste } from './ansichten/Checkliste'
 import { Formular } from './ansichten/Formular'
-import { entwurfAus, leererEntwurf } from './ansichten/formularlogik'
+import { entwurfAus, entwurfAusVorlage, leererEntwurf } from './ansichten/formularlogik'
+import { Import } from './ansichten/Import'
+import { Reisemenue, type Reiseaktionen } from './ansichten/Reisemenue'
 import { Start } from './ansichten/Start'
+import { Meldungsleiste, type Meldung } from './bausteine/Meldungsleiste'
 import { useDesign } from './bausteine/design'
 import { neueId } from './modell/id'
 import { heute } from './modell/datum'
-import type { Extra, Reise, Reisedaten } from './modell/reise'
+import { dupliziere, vorlageAus } from './modell/kopie'
+import type { Extra, Reise, Reisedaten, Vorlage } from './modell/reise'
 import type { Wetterstatus } from './ansichten/Wetterkarte'
 import { leiteMerkmaleAb } from './wetter/ableitung'
 import { brauchtWetter } from './wetter/aktualitaet'
 import { ermittleWetter, Wetterfehler } from './wetter/openMeteo'
-import { ladeExtras, ladeReisen, speichereExtras, speichereReise } from './speicher/db'
+import { erstelleBackup, fuehreZusammen, liesBackup } from './speicher/backup'
+import {
+  entferneReise, entferneVorlage, ladeExtras, ladeReisen, ladeVorlagen, speichereAlles, speichereExtras, speichereReise, speichereVorlage,
+} from './speicher/db'
 
 /** Seiten liegen im URL-Fragment (#/reise/...): läuft auf GitHub Pages, und die Zurück-Taste funktioniert. */
 function useFragment(): string {
@@ -32,6 +39,9 @@ export function App() {
   const [design, setDesign] = useDesign()
   const [reisen, setReisen] = useState<Reise[] | null>(null)
   const [extras, setExtras] = useState<Extra[]>([])
+  const [vorlagen, setVorlagen] = useState<Vorlage[]>([])
+  const [meldung, setMeldung] = useState<Meldung | null>(null)
+  const [menueFuer, setMenueFuer] = useState<string | null>(null)
   const [stoerung, setStoerung] = useState('')
   const [wetterstatus, setWetterstatus] = useState<Record<string, Wetterstatus>>({})
   // Immer der neueste Stand, auch wenn mehrere Änderungen vor dem nächsten Zeichnen kommen
@@ -53,8 +63,9 @@ export function App() {
   const meldeSpeicherfehler = () => setStoerung('Speichern nicht möglich. Deine Änderungen gehen beim Schließen verloren.')
 
   useEffect(() => {
-    Promise.all([ladeReisen(), ladeExtras()])
-      .then(([geladen, gemerkt]) => {
+    Promise.all([ladeReisen(), ladeExtras(), ladeVorlagen()])
+      .then(([geladen, gemerkt, gespeicherteVorlagen]) => {
+        setVorlagen(gespeicherteVorlagen)
         uebernimm(geladen.reisen)
         setExtras(gemerkt)
         if (geladen.unlesbar > 0) setStoerung(`${geladen.unlesbar} gespeicherte Reise(n) konnten nicht gelesen werden.`)
@@ -71,7 +82,7 @@ export function App() {
   }
   const aendere = (id: string, aenderung: (alt: Reise) => Reise) => {
     const alt = aktuell.current.find((r) => r.id === id)
-    if (alt) sichere({ ...aenderung(alt), geaendertAm: new Date().toISOString() })
+    if (alt) sichere({ ...aenderung(alt), geaendertAm: jetzt() })
   }
   const merkeExtras = (neu: Extra[]) => {
     setExtras(neu)
@@ -87,24 +98,85 @@ export function App() {
       const alt = aktuell.current.find((r) => r.id === id)
       // Wurden Ort oder Zeitraum inzwischen geändert, ist das Ergebnis überholt
       if (!alt || wetterschluessel(alt.daten) !== wetterschluessel(daten)) return
-      sichere({ ...alt, wetter: { ...alt.wetter, tage, ermittelt: leiteMerkmaleAb(tage), geladenAm: new Date().toISOString() } })
+      sichere({ ...alt, wetter: { ...alt.wetter, tage, ermittelt: leiteMerkmaleAb(tage), geladenAm: jetzt() } })
     } catch (fehler) {
       status = { art: 'fehler', text: fehler instanceof Wetterfehler ? fehler.message : 'Das Wetter konnte nicht geladen werden.' }
     }
     setWetterstatus((alt) => ({ ...alt, [id]: status }))
   }
 
-  const legeAn = (daten: Reisedaten) => {
-    const jetzt = new Date().toISOString()
-    const reise: Reise = {
-      id: neueId(), name: daten.ziel.name, erstelltAm: jetzt, geaendertAm: jetzt, daten,
-      wetter: { tage: [], ermittelt: [], manuell: null }, anpassungen: {}, eigene: [],
+  const jetzt = () => new Date().toISOString()
+  const melde = (text: string, rueckgaengig?: () => void) =>
+    setMeldung({ text, ...(rueckgaengig && { aktion: { name: 'Rückgängig', los: rueckgaengig } }) })
+
+  const sichereVorlage = (vorlage: Vorlage) => {
+    setVorlagen((alt) => (alt.some((v) => v.id === vorlage.id) ? alt.map((v) => (v.id === vorlage.id ? vorlage : v)) : [...alt, vorlage]))
+    speichereVorlage(vorlage).catch(meldeSpeicherfehler)
+  }
+  const loescheVorlage = (vorlage: Vorlage) => {
+    setVorlagen((alt) => alt.filter((v) => v.id !== vorlage.id))
+    entferneVorlage(vorlage.id).catch(meldeSpeicherfehler)
+    melde(`Vorlage „${vorlage.name}“ gelöscht`, () => sichereVorlage(vorlage))
+  }
+
+  const aktionen: Reiseaktionen = {
+    umbenennen: (r, name) => aendere(r.id, (alt) => ({ ...alt, name })),
+    dupliziere: (r) => {
+      const kopie = dupliziere(r)
+      sichere(kopie)
+      melde(`„${kopie.name}“ angelegt`)
+      if (reise) window.location.hash = `#/reise/${kopie.id}`
+    },
+    loesche: (r) => {
+      uebernimm(aktuell.current.filter((andere) => andere.id !== r.id))
+      entferneReise(r.id).catch(meldeSpeicherfehler)
+      melde(`„${r.name}“ gelöscht`, () => sichere(r))
+      if (reise) window.location.replace('#/')
+    },
+    alsVorlage: (r, name) => {
+      sichereVorlage(vorlageAus(r, name))
+      melde(`Vorlage „${name}“ gespeichert. Du findest sie in der Übersicht.`)
+    },
+  }
+
+  const speichereBackup = () => {
+    const adresse = URL.createObjectURL(new Blob([erstelleBackup({ reisen: aktuell.current, vorlagen, extras })], { type: 'application/json' }))
+    const verweis = document.createElement('a')
+    verweis.href = adresse
+    verweis.download = `packliste-backup-${heute()}.json`
+    verweis.click()
+    setTimeout(() => URL.revokeObjectURL(adresse), 60_000)
+  }
+  const spieleBackupEin = async (datei: File) => {
+    try {
+      const backup = liesBackup(await datei.text())
+      const neueReisen = fuehreZusammen(aktuell.current, backup.reisen)
+      const neueVorlagen = fuehreZusammen(vorlagen, backup.vorlagen)
+      await speichereAlles(neueReisen.uebernommen, neueVorlagen.uebernommen)
+      uebernimm(neueReisen.alle)
+      setVorlagen(neueVorlagen.alle)
+      if (extras.length === 0) merkeExtras(backup.extras)
+      melde(`Übernommen: ${neueReisen.uebernommen.length} von ${backup.reisen.length} Reisen, ${neueVorlagen.uebernommen.length} von ${backup.vorlagen.length} Vorlagen. Der Rest war schon aktuell.`)
+    } catch (fehler) {
+      melde(fehler instanceof Error ? fehler.message : 'Das Backup konnte nicht eingespielt werden.')
     }
-    sichere(reise)
-    merkeExtras(daten.extras)
+  }
+
+  const oeffneNeue = (neu: Reise) => {
+    sichere(neu)
     // Bittet den Browser, die Daten nicht von selbst zu löschen
     void navigator.storage?.persist?.().catch(() => {})
-    window.location.replace(`#/reise/${reise.id}`)
+    window.location.replace(`#/reise/${neu.id}`)
+  }
+
+  const legeAn = (daten: Reisedaten, vorlage?: Vorlage) => {
+    merkeExtras(daten.extras)
+    oeffneNeue({
+      id: neueId(), name: daten.ziel.name, erstelltAm: jetzt(), geaendertAm: jetzt(), daten,
+      wetter: { tage: [], ermittelt: [], manuell: null },
+      anpassungen: vorlage?.anpassungen ?? {},
+      eigene: vorlage?.eigene.map((g) => ({ ...g, id: neueId() })) ?? [],
+    })
   }
 
   const [, seite, id, unterseite] = fragment.split('/')
@@ -123,8 +195,19 @@ export function App() {
 
   const ansicht = () => {
     if (!reisen) return <p className="p-6 text-center text-leise">Wird geladen …</p>
+    if (fragment.startsWith('#teilen=')) return <Import key={fragment} link={fragment} onSpeichern={oeffneNeue} />
     if (seite === 'neu') {
-      return <Formular key="neu" titel="Neue Reise" start={leererEntwurf(extras)} absenden="Packliste erstellen" zurueck="#/" onFertig={legeAn} />
+      const vorlage = vorlagen.find((v) => v.id === id)
+      return (
+        <Formular
+          key={`neu-${id}`}
+          titel={vorlage ? `Neue Reise aus „${vorlage.name}“` : 'Neue Reise'}
+          start={vorlage ? entwurfAusVorlage(vorlage) : leererEntwurf(extras)}
+          absenden="Packliste erstellen"
+          zurueck="#/"
+          onFertig={(daten) => legeAn(daten, vorlage)}
+        />
+      )
     }
     if (reise && unterseite === 'bearbeiten') {
       return (
@@ -156,16 +239,41 @@ export function App() {
           wetterstatus={reise.daten.ziel.koordinaten && wetterstatus[reise.id]}
           onWetterLaden={() => void ladeWetter(reise)}
           onAendern={(aenderung) => aendere(reise.id, aenderung)}
+          onMelden={melde}
+          onMenue={() => setMenueFuer(reise.id)}
         />
       )
     }
-    return <Start reisen={reisen} design={design} onDesign={setDesign} />
+    return (
+      <Start
+        reisen={reisen}
+        vorlagen={vorlagen}
+        design={design}
+        onDesign={setDesign}
+        onMenue={(r) => setMenueFuer(r.id)}
+        onVorlageUmbenennen={(vorlage, name) => sichereVorlage({ ...vorlage, name, geaendertAm: jetzt() })}
+        onVorlageLoeschen={loescheVorlage}
+        onBackupSpeichern={speichereBackup}
+        onBackupEinspielen={(datei) => void spieleBackupEin(datei)}
+      />
+    )
   }
+
+  const menueReise = reisen?.find((r) => r.id === menueFuer)
 
   return (
     <>
-      {stoerung && <p role="alert" className="border-b border-rand bg-auswahl px-4 py-3 text-center text-sm font-semibold">{stoerung}</p>}
+      {stoerung && <p role="alert" className="border-b border-rand bg-auswahl px-4 py-3 print:hidden text-center text-sm font-semibold">{stoerung}</p>}
       {ansicht()}
+      {menueReise && (
+        <Reisemenue
+          reise={menueReise}
+          aktionen={aktionen}
+          onDrucken={reise && (() => setTimeout(() => window.print(), 100))} // erst den Dialog schließen lassen
+          onSchliessen={() => setMenueFuer(null)}
+        />
+      )}
+      <Meldungsleiste meldung={meldung} onWeg={() => setMeldung(null)} />
     </>
   )
 }

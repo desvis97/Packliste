@@ -1,19 +1,23 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { z } from 'zod'
-import { EXTRAS, reiseSchema, type Extra, type Reise } from '../modell/reise'
+import { EXTRAS, reiseSchema, vorlageSchema, type Extra, type Reise, type Vorlage } from '../modell/reise'
 
 interface Schema extends DBSchema {
   reisen: { key: string; value: Reise }
+  vorlagen: { key: string; value: Vorlage }
   einstellungen: { key: string; value: unknown }
 }
 
 let verbindung: Promise<IDBPDatabase<Schema>> | undefined
 
 function db() {
-  verbindung ??= openDB<Schema>('packliste', 1, {
-    upgrade(neu) {
-      neu.createObjectStore('reisen', { keyPath: 'id' })
-      neu.createObjectStore('einstellungen')
+  verbindung ??= openDB<Schema>('packliste', 2, {
+    upgrade(neu, alteVersion) {
+      if (alteVersion < 1) {
+        neu.createObjectStore('reisen', { keyPath: 'id' })
+        neu.createObjectStore('einstellungen')
+      }
+      if (alteVersion < 2) neu.createObjectStore('vorlagen', { keyPath: 'id' })
     },
   }).catch((fehler: unknown) => {
     verbindung = undefined // beim nächsten Zugriff erneut versuchen
@@ -34,6 +38,33 @@ export async function ladeReisen(): Promise<{ reisen: Reise[]; unlesbar: number 
 
 export async function speichereReise(reise: Reise): Promise<void> {
   await (await db()).put('reisen', reise)
+}
+
+export async function entferneReise(id: string): Promise<void> {
+  await (await db()).delete('reisen', id)
+}
+
+export async function ladeVorlagen(): Promise<Vorlage[]> {
+  const roh: unknown[] = await (await db()).getAll('vorlagen')
+  return roh.flatMap((eintrag) => vorlageSchema.safeParse(eintrag).data ?? [])
+}
+
+export async function speichereVorlage(vorlage: Vorlage): Promise<void> {
+  await (await db()).put('vorlagen', vorlage)
+}
+
+export async function entferneVorlage(id: string): Promise<void> {
+  await (await db()).delete('vorlagen', id)
+}
+
+/** Schreibt importierte Einträge ganz oder gar nicht */
+export async function speichereAlles(reisen: Reise[], vorlagen: Vorlage[]): Promise<void> {
+  const vorgang = (await db()).transaction(['reisen', 'vorlagen'], 'readwrite')
+  await Promise.all([
+    ...reisen.map((r) => vorgang.objectStore('reisen').put(r)),
+    ...vorlagen.map((v) => vorgang.objectStore('vorlagen').put(v)),
+    vorgang.done,
+  ])
 }
 
 /** Zuletzt gewählte persönliche Extras als Vorbelegung für die nächste Reise */

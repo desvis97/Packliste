@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Fortschrittsbalken } from '../bausteine/Fortschrittsbalken'
 import { Seitentitel } from '../bausteine/Seitentitel'
 import { ergaenze, geloeschteEintraege, hakeAb, loesche, setzeMenge, sichtbareListe, stelleWiederHer, zaehle, type Eintrag } from '../checkliste/liste'
 import { KATEGORIE_NAMEN, TRANSPORT_NAMEN, UNTERKUNFT_NAMEN } from '../modell/bezeichnungen'
 import { formatiereDatum, reisedauer } from '../modell/datum'
 import { KATEGORIEN, type Kategorie, type Reise } from '../modell/reise'
+import { Druckansicht } from './Druckansicht'
 import { NeuerGegenstand } from './NeuerGegenstand'
 import { Wetterkarte, type Wetterstatus } from './Wetterkarte'
 import { Zeile } from './Zeile'
@@ -14,14 +15,9 @@ interface Props {
   wetterstatus: Wetterstatus
   onWetterLaden: () => void
   onAendern: (aenderung: (aktuell: Reise) => Reise) => void
+  onMelden: (text: string, rueckgaengig: () => void) => void
+  onMenue: () => void
 }
-
-interface Meldung {
-  text: string
-  rueckgaengig: (aktuell: Reise) => Reise
-}
-
-const MELDUNGSDAUER_MS = 10_000
 
 /** Verschwindet die Zeile durch die Aktion, geht der Tastaturfokus an das nächste Kästchen. */
 function fokussiereNaechstes(id: string) {
@@ -31,19 +27,10 @@ function fokussiereNaechstes(id: string) {
   requestAnimationFrame(() => nachbar?.focus({ preventScroll: true }))
 }
 
-export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern }: Props) {
+export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern, onMelden, onMenue }: Props) {
   const [nurOffene, setNurOffene] = useState(false)
   const [zu, setZu] = useState<ReadonlySet<Kategorie>>(new Set())
-  const [meldung, setMeldung] = useState<Meldung | null>(null)
   const [neuOffen, setNeuOffen] = useState(false)
-  const rueckgaengigRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!meldung) return
-    rueckgaengigRef.current?.focus({ preventScroll: true })
-    const uhr = setTimeout(() => setMeldung(null), MELDUNGSDAUER_MS)
-    return () => clearTimeout(uhr)
-  }, [meldung])
 
   const eintraege = sichtbareListe(reise)
   const gesamt = zaehle(eintraege)
@@ -76,14 +63,19 @@ export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern }: Pr
 
   const entferne = (eintrag: Eintrag) => {
     onAendern((r) => loesche(r, eintrag).reise)
-    setMeldung({ text: `„${eintrag.name}“ gelöscht`, rueckgaengig: loesche(reise, eintrag).rueckgaengig })
+    onMelden(`„${eintrag.name}“ gelöscht`, () => onAendern(loesche(reise, eintrag).rueckgaengig))
   }
 
   return (
-    <main className="mx-auto max-w-xl px-4 pt-4 pb-44">
+    <>
+    <Druckansicht reise={reise} eintraege={eintraege} />
+    <main className="mx-auto max-w-xl px-4 pt-4 pb-44 print:hidden">
       <div className="flex items-center justify-between">
         <a href="#/" className="-ml-2 inline-flex min-h-12 items-center px-2 font-semibold text-akzent">‹ Alle Reisen</a>
-        <a href={`#/reise/${reise.id}/bearbeiten`} className="-mr-2 inline-flex min-h-12 items-center px-2 font-semibold text-akzent">Bearbeiten</a>
+        <span className="-mr-2 flex">
+          <a href={`#/reise/${reise.id}/bearbeiten`} className="inline-flex min-h-12 items-center px-2 font-semibold text-akzent">Bearbeiten</a>
+          <button type="button" className="min-h-12 px-2 font-semibold text-akzent" onClick={onMenue}>Mehr</button>
+        </span>
       </div>
       <Seitentitel>{reise.name}</Seitentitel>
       <p className="mt-1 text-sm text-leise">{eckdaten.join(' · ')}</p>
@@ -180,24 +172,6 @@ export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern }: Pr
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-rand bg-grund px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-xl">
-          <div role="status">
-            {meldung && (
-              <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-text pl-4 text-grund">
-                <span className="min-w-0 py-2 wrap-anywhere">{meldung.text}</span>
-                <button
-                  ref={rueckgaengigRef}
-                  type="button"
-                  className="min-h-12 shrink-0 px-4 font-bold underline"
-                  onClick={() => {
-                    onAendern(meldung.rueckgaengig)
-                    setMeldung(null)
-                  }}
-                >
-                  Rückgängig
-                </button>
-              </div>
-            )}
-          </div>
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
@@ -224,5 +198,6 @@ export function Checkliste({ reise, wetterstatus, onWetterLaden, onAendern }: Pr
         />
       )}
     </main>
+    </>
   )
 }

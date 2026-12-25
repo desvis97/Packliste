@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Fehlertext } from '../bausteine/Auswahl'
+import { Dialog } from '../bausteine/Dialog'
 import { KATEGORIE_NAMEN } from '../modell/bezeichnungen'
 import { neueId } from '../modell/id'
 import { eigenerGegenstandSchema, KATEGORIEN, type EigenerGegenstand } from '../modell/reise'
@@ -10,14 +11,7 @@ interface Props {
 }
 
 export function NeuerGegenstand({ onErgaenzen, onSchliessen }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const [fehler, setFehler] = useState('')
-
-  useEffect(() => {
-    const element = dialog.current
-    element?.showModal()
-    return () => element?.close()
-  }, [])
 
   const sende = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -39,18 +33,8 @@ export function NeuerGegenstand({ onErgaenzen, onSchliessen }: Props) {
   }
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="neu-titel"
-      className="mx-auto mt-auto mb-0 w-full max-w-xl rounded-t-3xl bg-karte p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-text backdrop:bg-black/50 sm:mb-auto sm:rounded-3xl"
-      onCancel={(e) => {
-        e.preventDefault()
-        onSchliessen()
-      }}
-      onClick={(e) => e.target === e.currentTarget && onSchliessen()}
-    >
-      <h2 id="neu-titel" className="text-xl font-bold">Eigener Gegenstand</h2>
-      <form noValidate onSubmit={sende} onChange={() => setFehler('')} className="mt-4 space-y-4">
+    <Dialog titel="Eigener Gegenstand" onSchliessen={onSchliessen}>
+      <form noValidate onSubmit={sende} onChange={() => setFehler('')} className="space-y-4">
         <div>
           <label htmlFor="neu-name" className="mb-2 block font-semibold">Name</label>
           <input id="neu-name" name="name" className="eingabe" maxLength={120} autoComplete="off" autoFocus aria-describedby={fehler ? 'neu-fehler' : undefined} />
@@ -73,6 +57,6 @@ export function NeuerGegenstand({ onErgaenzen, onSchliessen }: Props) {
           <button type="submit" className="taste taste-haupt">Hinzufügen</button>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   )
 }

@@ -73,6 +73,19 @@
   }
 }
 
+@page {
+  size: A4;
+  margin: 14mm;
+}
+@media print {
+  :root {
+    color-scheme: light !important;
+  }
+  body {
+    background: white !important;
+  }
+}
+
 @layer components {
   .taste {
     @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-semibold;

@@ -1,5 +1,5 @@
 import { reisedauer } from '../modell/datum'
-import { MAX_REISETAGE, reisedatenSchema, type Gepaeckart, type Reise, type Reisedaten, type Transportmittel, type Unterkunft } from '../modell/reise'
+import { MAX_REISETAGE, reisedatenSchema, type Gepaeckart, type Reise, type Reisedaten, type Transportmittel, type Unterkunft, type Vorlage } from '../modell/reise'
 
 /** Formularstand: wie Reisedaten, aber Pflichtfelder dürfen noch leer sein */
 export interface Entwurf extends Omit<Reisedaten, 'transport' | 'unterkunft' | 'gepaeck'> {
@@ -19,6 +19,10 @@ export function leererEntwurf(extras: Entwurf['extras']): Entwurf {
 
 export function entwurfAus(reise: Reise): Entwurf {
   return reise.daten
+}
+
+export function entwurfAusVorlage(vorlage: Vorlage): Entwurf {
+  return { ...vorlage.daten, ziel: { name: '' }, start: '', ende: '' }
 }
 
 export function pruefe(entwurf: Entwurf): { daten: Reisedaten } | { fehler: Fehler } {
