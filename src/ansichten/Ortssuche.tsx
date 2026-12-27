@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Fehlertext } from '../bausteine/Auswahl'
 import type { Reiseziel } from '../modell/reise'
 import { sucheOrte, type Ortsvorschlag } from '../wetter/openMeteo'
@@ -18,6 +18,8 @@ export function Ortssuche({ ziel, fehler, onChange }: Props) {
   const [offen, setOffen] = useState(false)
   const [markiert, setMarkiert] = useState(-1)
   const [status, setStatus] = useState('')
+  const rahmen = useRef<HTMLDivElement>(null)
+  const feld = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (suchtext.trim().length < 2) return
@@ -42,6 +44,16 @@ export function Ortssuche({ ziel, fehler, onChange }: Props) {
     }
   }, [suchtext])
 
+  useEffect(() => {
+    if (!offen) return
+    // "pointerup" statt "pointerdown": Beim Scrollen kommt es nicht, die Liste bleibt dann offen
+    const tippDaneben = (e: PointerEvent) => {
+      if (e.target instanceof Node && !rahmen.current?.contains(e.target)) setOffen(false)
+    }
+    document.addEventListener('pointerup', tippDaneben)
+    return () => document.removeEventListener('pointerup', tippDaneben)
+  }, [offen])
+
   const waehle = ({ id: _, ...ort }: Ortsvorschlag) => {
     onChange(ort)
     setSuchtext('')
@@ -61,9 +73,16 @@ export function Ortssuche({ ziel, fehler, onChange }: Props) {
   }
 
   return (
-    <div className="relative" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOffen(false)}>
+    <div
+      ref={rahmen}
+      className="relative"
+      // Nur schließen, wenn ein anderes Feld den Fokus bekommt. Auf dem iPhone verliert das Textfeld ihn schon
+      // beim Antippen eines Vorschlags; die Liste darf dann nicht vor dem Klick verschwinden.
+      onBlur={(e) => e.relatedTarget && !e.currentTarget.contains(e.relatedTarget) && setOffen(false)}
+    >
       <label htmlFor="ziel" className="mb-2 block font-semibold">Reiseziel</label>
       <input
+        ref={feld}
         id="ziel"
         name="ziel"
         className="eingabe"
@@ -75,6 +94,8 @@ export function Ortssuche({ ziel, fehler, onChange }: Props) {
         aria-invalid={!!fehler}
         aria-describedby={fehler ? 'ziel-status ziel-fehler' : 'ziel-status'}
         autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
         enterKeyHint="search"
         placeholder="Ort oder Region suchen"
         maxLength={120}
@@ -98,8 +119,12 @@ export function Ortssuche({ ziel, fehler, onChange }: Props) {
             role="option"
             aria-selected={i === markiert}
             className={`flex min-h-13 cursor-pointer flex-col justify-center border-rand px-4 py-1.5 not-first:border-t ${i === markiert ? 'bg-auswahl' : ''}`}
-            onPointerDown={(e) => e.preventDefault()} // Fokus im Textfeld halten
-            onClick={() => waehle(ort)}
+            onMouseDown={(e) => e.preventDefault()} // Fokus im Textfeld halten
+            onClick={() => {
+              // Erst die Tastatur schließen: Eine Autokorrektur schreibt dabei noch ins Feld und würde die Wahl sonst überschreiben
+              feld.current?.blur()
+              waehle(ort)
+            }}
           >
             <span className="font-semibold wrap-anywhere">{ort.name}</span>
             <span className="text-sm text-leise wrap-anywhere">{ort.zusatz}</span>
